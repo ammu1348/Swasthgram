@@ -4,6 +4,7 @@ const dotenv = require("dotenv");
 
 const connectDB = require("./config/db");
 const authRoutes = require("./routes/authRoutes");
+const appointmentRoutes = require("./routes/appointmentRoutes");
 
 dotenv.config();
 
@@ -16,6 +17,9 @@ app.use(express.json());
 
 // Authentication Routes
 app.use("/api/auth", authRoutes);
+
+// Appointment Routes
+app.use("/api/appointments", appointmentRoutes);
 
 app.get("/", (req, res) => {
     res.send("SwasthGram API Running");
