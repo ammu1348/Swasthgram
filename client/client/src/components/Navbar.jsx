@@ -1,0 +1,114 @@
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import LanguageSwitcher from "./LanguageSwitcher";
+
+function Navbar() {
+  const { t } = useTranslation();
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  const navLinks = [
+    { href: "#home", label: t("nav.home") },
+    { href: "#about", label: t("nav.about") },
+    { href: "#features", label: t("nav.features") },
+    { href: "#contact", label: t("nav.contact") },
+  ];
+
+  return (
+    <nav className="sticky top-0 z-50 bg-green-700 shadow-lg">
+      <div className="max-w-7xl mx-auto flex items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
+
+        {/* Logo */}
+        <Link
+          to="/"
+          className="flex items-center gap-2 text-2xl font-bold text-white sm:text-3xl"
+        >
+          <span aria-hidden="true">🌿</span> <span>SwasthGram</span>
+        </Link>
+
+        {/* Navigation — desktop */}
+        <ul className="hidden md:flex items-center gap-10 text-white font-medium">
+          {navLinks.map((link) => (
+            <li key={link.href}>
+              <a href={link.href} className="inline-block py-2 hover:underline">
+                {link.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+
+        {/* Right Side — desktop */}
+        <div className="hidden md:flex items-center gap-4">
+
+          <LanguageSwitcher />
+
+          <Link to="/register" className="btn bg-green-500 text-white hover:bg-green-600">
+            {t("common.register")}
+          </Link>
+
+          <Link to="/login" className="btn bg-yellow-400 text-green-900 hover:bg-yellow-300">
+            {t("common.login")}
+          </Link>
+
+        </div>
+
+        {/* Hamburger — mobile only */}
+        <button
+          type="button"
+          onClick={() => setMenuOpen((open) => !open)}
+          aria-expanded={menuOpen}
+          aria-controls="mobile-menu"
+          aria-label="Menu"
+          className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-white hover:bg-white/10 md:hidden"
+        >
+          <span aria-hidden="true" className="text-2xl leading-none">
+            {menuOpen ? "✕" : "☰"}
+          </span>
+        </button>
+
+      </div>
+
+      {/* Mobile menu */}
+      {menuOpen && (
+        <div id="mobile-menu" className="border-t border-white/20 bg-green-800 px-4 pt-2 pb-5 md:hidden">
+          <ul className="text-white font-medium">
+            {navLinks.map((link) => (
+              <li key={link.href}>
+                <a
+                  href={link.href}
+                  onClick={() => setMenuOpen(false)}
+                  className="block min-h-[44px] rounded-lg px-3 py-3 hover:bg-white/10"
+                >
+                  {link.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+
+          <div className="mt-3 flex justify-start px-1">
+            <LanguageSwitcher />
+          </div>
+
+          <div className="mt-4 flex flex-col gap-3">
+            <Link
+              to="/register"
+              onClick={() => setMenuOpen(false)}
+              className="btn btn-block bg-green-500 text-white hover:bg-green-600"
+            >
+              {t("common.register")}
+            </Link>
+            <Link
+              to="/login"
+              onClick={() => setMenuOpen(false)}
+              className="btn btn-block bg-yellow-400 text-green-900 hover:bg-yellow-300"
+            >
+              {t("common.login")}
+            </Link>
+          </div>
+        </div>
+      )}
+    </nav>
+  );
+}
+
+export default Navbar;

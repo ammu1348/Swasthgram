@@ -1,0 +1,16 @@
+@'
+
+# Dependencies and build output
+node_modules/
+dist/
+client/client/dist/
+coverage/
+
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# Firebase service account
+server/firebase-service-account.json
+'@ | Add-Content .gitignore

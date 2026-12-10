@@ -1,0 +1,1071 @@
+
+
+===== FILE: server/middleware/roleMiddleware.js =====
+function requireRoles(...allowedRoles) {
+  return (req, res, next) => {
+    if (!req.user) {
+      return res.status(401).json({ success: false, message: "Authentication required." });
+    }
+    if (!allowedRoles.includes(req.user.role)) {
+      return res.status(403).json({
+        success: false,
+        message: "Insufficient role for this operation.",
+      });
+    }
+    next();
+  };
+}
+
+module.exports = requireRoles;
+
+
+===== FILE: server/middleware/authMiddleware.js =====
+const jwt = require("jsonwebtoken");
+
+const protect = (req, res, next) => {
+    try {
+        let token;
+
+        if (
+            req.headers.authorization &&
+            req.headers.authorization.startsWith("Bearer ")
+        ) {
+            token = req.headers.authorization.split(" ")[1]?.trim();
+        }
+
+        if (!token || token === "null" || token === "undefined") {
+            return res.status(401).json({
+                success: false,
+                message: "Access denied. No token provided."
+            });
+        }
+
+        if (!process.env.JWT_SECRET) {
+            return res.status(500).json({
+                success: false,
+                message: "Server authentication configuration error."
+            });
+        }
+
+        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+
+        req.user = decoded;
+
+        next();
+
+    } catch (error) {
+        return res.status(401).json({
+            success: false,
+            message: "Invalid or expired token."
+        });
+    }
+};
+
+module.exports = protect;
+
+
+===== FILE: server/middleware/firebaseAuthMiddleware.js =====
+
+const { auth } = require("../config/firebaseAdmin");
+
+const verifyFirebaseToken = async (req, res, next) => {
+  try {
+    const authHeader = req.headers.authorization;
+
+    if (!authHeader || !authHeader.startsWith("Bearer ")) {
+      return res.status(401).json({
+        success: false,
+        message: "Firebase authentication token required",
+      });
+    }
+
+    const idToken = authHeader.split(" ")[1]?.trim();
+
+    if (!idToken || idToken === "null" || idToken === "undefined") {
+      return res.status(401).json({
+        success: false,
+        message: "Firebase authentication token required",
+      });
+    }
+
+    const decodedToken = await auth.verifyIdToken(idToken);
+
+    req.firebaseUser = {
+      uid: decodedToken.uid,
+      email: decodedToken.email ? decodedToken.email.toLowerCase().trim() : "",
+      name: decodedToken.name || "",
+      emailVerified: Boolean(decodedToken.email_verified),
+      signInProvider: decodedToken.firebase?.sign_in_provider || "",
+    };
+
+    next();
+  } catch (error) {
+    console.error(
+      "Firebase Token Verification Error:",
+      error.code || error.message
+    );
+
+    return res.status(401).json({
+      success: false,
+      code: error.code || "FIREBASE_TOKEN_INVALID",
+      message: `Invalid or expired Firebase token (${error.code || error.message})`,
+    });
+  }
+};
+
+module.exports = verifyFirebaseToken;
+
+
+===== FILE: server/controllers/authController.js =====
+const User = require("../models/User");
+const bcrypt = require("bcryptjs");
+const jwt = require("jsonwebtoken");
+
+// ======================
+// Register User
+// ======================
+const registerUser = async (req, res) => {
+  try {
+    const { name, email, password, role } = req.body;
+
+    // Validate Input
+    if (!name || !email || !password) {
+      return res.status(400).json({
+        success: false,
+        message: "Please fill all required fields",
+      });
+    }
+
+    const normalizedEmail = email.toLowerCase().trim();
+
+    // Check Existing User
+    const userExists = await User.findOne({ email: normalizedEmail });
+
+    if (userExists) {
+      return res.status(400).json({
+        success: false,
+        message: "User already exists",
+      });
+    }
+
+    // Hash Password
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    // Create User
+    const user = await User.create({
+      name: name.trim(),
+      email: normalizedEmail,
+      password: hashedPassword,
+      authProvider: "local",
+      role: role || "patient",
+    });
+
+    res.status(201).json({
+      success: true,
+      message: "User registered successfully",
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+      },
+    });
+  } catch (error) {
+    console.error("Register Error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+// ======================
+// Login User
+// ======================
+const loginUser = async (req, res) => {
+  try {
+    const { email, password } = req.body;
+
+    // Validate Input
+    if (!email || !password) {
+      return res.status(400).json({
+        success: false,
+        message: "Email and Password are required",
+      });
+    }
+
+    const normalizedEmail = email.toLowerCase().trim();
+
+    // Find User
+    const user = await User.findOne({ email: normalizedEmail });
+
+    if (!user) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid email or password",
+      });
+    }
+
+    if (!user.password) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "This account uses Firebase or Google sign-in. Please continue with Google or reset your password.",
+      });
+    }
+
+    // Compare Password
+    const isMatch = await bcrypt.compare(
+      password,
+      user.password
+    );
+
+    
+
+    if (!isMatch) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid email or password",
+      });
+    }
+
+    // Generate JWT
+    const token = jwt.sign(
+      {
+        id: user._id,
+        role: user.role,
+      },
+      process.env.JWT_SECRET,
+      {
+        expiresIn: "7d",
+      }
+    );
+
+    res.status(200).json({
+      success: true,
+      message: "Login successful",
+      token,
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+      },
+    });
+  } catch (error) {
+    console.error("Login Error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+module.exports = {
+  registerUser,
+  loginUser,
+};
+
+
+===== FILE: server/controllers/firebaseAuthController.js =====
+
+const User = require("../models/User");
+const jwt = require("jsonwebtoken");
+
+// Generate JWT Token
+const createToken = (user) => {
+  if (!process.env.JWT_SECRET) {
+    throw new Error("JWT_SECRET is not configured");
+  }
+
+  return jwt.sign(
+    {
+      id: user._id,
+      role: user.role,
+    },
+    process.env.JWT_SECRET,
+    {
+      expiresIn: "7d",
+    }
+  );
+};
+
+// Send User Response
+const sendResponse = (res, user, message, status = 200) => {
+  return res.status(status).json({
+    success: true,
+    message,
+    token: createToken(user),
+    user: {
+      id: user._id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      authProvider: user.authProvider,
+    },
+  });
+};
+
+// ===============================
+// FIREBASE / GOOGLE REGISTER
+// ===============================
+const registerFirebaseUser = async (req, res) => {
+  try {
+    const { uid, email, name, emailVerified, signInProvider } =
+      req.firebaseUser || {};
+
+    if (!uid || !email) {
+      return res.status(400).json({
+        success: false,
+        message: "Valid Firebase UID and email are required",
+      });
+    }
+
+    const normalizedEmail = email.toLowerCase().trim();
+    const isGoogleProvider = signInProvider === "google.com";
+    const rejectIfRegistered = Boolean(req.body?.rejectIfRegistered);
+
+    const bodyName =
+      typeof req.body?.name === "string" ? req.body.name.trim() : "";
+    const tokenName = typeof name === "string" ? name.trim() : "";
+    const resolvedName =
+      bodyName || tokenName || normalizedEmail.split("@")[0] || "User";
+    const providerLabel = isGoogleProvider ? "google" : "firebase";
+
+    // 1. Check Firebase UID first
+    let user = await User.findOne({
+      firebaseUid: uid,
+    });
+
+    if (user) {
+      if (user.email.toLowerCase() !== normalizedEmail) {
+        return res.status(409).json({
+          success: false,
+          code: "FIREBASE_EMAIL_MISMATCH",
+          message: "This Firebase account is already linked to a different email address.",
+        });
+      }
+
+      if (rejectIfRegistered) {
+        return res.status(409).json({
+          success: false,
+          code: "ALREADY_REGISTERED",
+          message: "This email is already registered. Please login.",
+        });
+      }
+
+      return sendResponse(
+        res,
+        user,
+        isGoogleProvider
+          ? "Google account already registered"
+          : "Account already registered"
+      );
+    }
+
+    // 2. Check existing MongoDB account by email
+    user = await User.findOne({
+      email: normalizedEmail,
+    });
+
+    if (user) {
+      // Do not overwrite another linked Firebase account
+      if (user.firebaseUid && user.firebaseUid !== uid) {
+        return res.status(409).json({
+          success: false,
+          code: "FIREBASE_UID_CONFLICT",
+          message: "This email is already linked to another Firebase account.",
+        });
+      }
+
+      // Security: Never auto-link an existing account unless Firebase email is verified
+      if (!emailVerified) {
+        return res.status(409).json({
+          success: false,
+          code: "EMAIL_EXISTS_UNVERIFIED",
+          message:
+            "An account with this email already exists. Please login with your existing password or verify your email before linking.",
+        });
+      }
+
+      // Link verified Firebase/Google account while preserving existing ID, role, password & records
+      user.firebaseUid = uid;
+
+      if (!user.name && resolvedName) {
+        user.name = resolvedName;
+      }
+
+      await user.save();
+
+      return sendResponse(
+        res,
+        user,
+        isGoogleProvider
+          ? "Google account linked successfully"
+          : "Account linked successfully"
+      );
+    }
+
+    // 3. Create new MongoDB user (email verification is NOT required for brand-new accounts)
+    try {
+      user = await User.create({
+        name: resolvedName,
+        email: normalizedEmail,
+        firebaseUid: uid,
+        authProvider: providerLabel,
+        role: "patient",
+      });
+    } catch (createError) {
+      if (createError.code === 11000) {
+        const existingByUid = await User.findOne({ firebaseUid: uid });
+        if (existingByUid && existingByUid.email.toLowerCase() === normalizedEmail) {
+          if (rejectIfRegistered) {
+            return res.status(409).json({
+              success: false,
+              code: "ALREADY_REGISTERED",
+              message: "This email is already registered. Please login.",
+            });
+          }
+
+          return sendResponse(
+            res,
+            existingByUid,
+            isGoogleProvider
+              ? "Google account already registered"
+              : "Account already registered"
+          );
+        }
+
+        const keyPattern = createError.keyPattern
+          ? Object.keys(createError.keyPattern).join(", ")
+          : "email or firebaseUid";
+        return res.status(409).json({
+          success: false,
+          code: "DUPLICATE_ACCOUNT",
+          message: `Duplicate account conflict on ${keyPattern}. Please login instead.`,
+        });
+      }
+
+      throw createError;
+    }
+
+    return sendResponse(
+      res,
+      user,
+      isGoogleProvider
+        ? "Google registration successful"
+        : "Registration successful",
+      201
+    );
+  } catch (error) {
+    console.error("Firebase Register Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: error.message || "Firebase registration failed",
+    });
+  }
+};
+
+// ===============================
+// FIREBASE / GOOGLE LOGIN
+// ===============================
+const loginFirebaseUser = async (req, res) => {
+  try {
+    const { uid, email, name, emailVerified, signInProvider } =
+      req.firebaseUser || {};
+
+    if (!uid || !email) {
+      return res.status(400).json({
+        success: false,
+        message: "Valid Firebase UID and email are required",
+      });
+    }
+
+    const normalizedEmail = email.toLowerCase().trim();
+    const isGoogleProvider = signInProvider === "google.com";
+
+    // 1. Find user by Firebase UID
+    let user = await User.findOne({
+      firebaseUid: uid,
+    });
+
+    if (user) {
+      if (user.email.toLowerCase() !== normalizedEmail) {
+        return res.status(401).json({
+          success: false,
+          code: "FIREBASE_EMAIL_MISMATCH",
+          message: "Firebase account email does not match registered user email.",
+        });
+      }
+
+      return sendResponse(
+        res,
+        user,
+        isGoogleProvider ? "Google login successful" : "Login successful"
+      );
+    }
+
+    // 2. Check existing MongoDB user by email for secure verified-email linking
+    const existingByEmail = await User.findOne({
+      email: normalizedEmail,
+    });
+
+    if (existingByEmail) {
+      if (existingByEmail.firebaseUid && existingByEmail.firebaseUid !== uid) {
+        return res.status(409).json({
+          success: false,
+          code: "FIREBASE_UID_CONFLICT",
+          message: "This email is already linked to another Firebase account.",
+        });
+      }
+
+      if (!emailVerified) {
+        return res.status(403).json({
+          success: false,
+          code: "EMAIL_EXISTS_UNVERIFIED",
+          message:
+            "An account with this email exists, but your Firebase email is not verified. Please login with your existing password or verify your email first.",
+        });
+      }
+
+      existingByEmail.firebaseUid = uid;
+      if (!existingByEmail.name && name) {
+        existingByEmail.name = name.trim();
+      }
+      await existingByEmail.save();
+
+      return sendResponse(
+        res,
+        existingByEmail,
+        isGoogleProvider
+          ? "Google account linked and logged in successfully"
+          : "Account linked and logged in successfully"
+      );
+    }
+
+    // 3. Existing users only: never create new accounts during login
+    return res.status(404).json({
+      success: false,
+      code: "ACCOUNT_NOT_REGISTERED",
+      message: isGoogleProvider
+        ? "Google account not registered. Please register first."
+        : "Account not registered. Please register first.",
+    });
+  } catch (error) {
+    console.error("Firebase Login Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: error.message || "Firebase login failed",
+    });
+  }
+};
+
+module.exports = {
+  registerFirebaseUser,
+  loginFirebaseUser,
+};
+
+
+===== FILE: server/models/User.js =====
+const mongoose = require("mongoose");
+
+const userSchema = new mongoose.Schema(
+  {
+    name: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+
+    email: {
+      type: String,
+      required: true,
+      unique: true,
+      lowercase: true,
+      trim: true,
+    },
+
+    password: {
+      type: String,
+      default: null,
+    },
+
+    firebaseUid: {
+      type: String,
+      unique: true,
+      sparse: true,
+      default: undefined,
+    },
+
+    authProvider: {
+      type: String,
+      enum: ["local", "firebase", "google"],
+      default: "local",
+    },
+
+    role: {
+      type: String,
+      enum: ["patient", "doctor", "admin", "asha"],
+      default: "patient",
+    },
+    abdm: {
+      abhaAddress: { type: String, default: undefined },
+      abhaAddressHash: { type: String, index: true, sparse: true },
+      abhaNumberHash: { type: String, index: true, sparse: true },
+      hprId: { type: String, index: true, sparse: true },
+      hfrId: { type: String, index: true, sparse: true },
+      verifiedAt: { type: Date },
+    },
+  },
+  {
+    timestamps: true,
+  }
+);
+
+module.exports = mongoose.model("User", userSchema);
+
+
+===== FILE: server/User.js =====
+
+const mongoose = require("mongoose");
+
+const userSchema = new mongoose.Schema(
+  {
+    // User's full name
+    name: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+
+    // User's email address
+    email: {
+      type: String,
+      required: true,
+      unique: true,
+      lowercase: true,
+      trim: true,
+    },
+
+    // Existing JWT users ke hashed passwords
+    // Firebase users ke liye password required nahi hai
+    password: {
+      type: String,
+      default: null,
+    },
+
+    // Firebase Authentication UID
+    firebaseUid: {
+      type: String,
+      unique: true,
+      sparse: true,
+      default: undefined,
+    },
+
+    // User roles
+    role: {
+      type: String,
+      enum: ["patient", "doctor", "admin", "asha"],
+      default: "patient",
+    },
+  },
+  {
+    timestamps: true,
+  }
+);
+
+// Export User Model
+module.exports = mongoose.model("User", userSchema);
+
+
+===== FILE: server/routes/authRoutes.js =====
+
+const express = require("express");
+const router = express.Router();
+
+const User = require("../models/User");
+
+// Existing authentication controller
+const {
+  registerUser,
+  loginUser,
+} = require("../controllers/authController");
+
+// Firebase authentication controller
+const {
+  registerFirebaseUser,
+  loginFirebaseUser,
+} = require("../controllers/firebaseAuthController");
+
+// Middlewares
+const protect = require("../middleware/authMiddleware");
+const verifyFirebaseToken = require("../middleware/firebaseAuthMiddleware");
+
+// ==========================
+// Existing JWT Routes
+// ==========================
+
+router.post("/register", registerUser);
+router.post("/login", loginUser);
+
+// ==========================
+// Firebase Authentication Routes
+// ==========================
+
+router.post(
+  "/firebase/register",
+  verifyFirebaseToken,
+  registerFirebaseUser
+);
+
+router.post(
+  "/firebase/login",
+  verifyFirebaseToken,
+  loginFirebaseUser
+);
+
+// ==========================
+// Protected Route
+// ==========================
+
+router.get("/me", protect, async (req, res) => {
+  try {
+    const user = await User.findById(req.user.id).select("-password");
+
+    if (!user) {
+      return res.status(401).json({
+        success: false,
+        message: "User no longer exists",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Protected Route Accessed Successfully",
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        firebaseUid: user.firebaseUid,
+        authProvider: user.authProvider,
+      },
+    });
+  } catch (error) {
+    console.error("Get Current User Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to verify current user",
+    });
+  }
+});
+
+module.exports = router;
+
+
+===== FILE: client/client/src/pages/Register.jsx =====
+
+import { useState } from "react";
+import axios from "axios";
+import { useNavigate, Link } from "react-router-dom";
+import { updateProfile } from "firebase/auth";
+
+import {
+  API_BASE_URL,
+  getFirebaseErrorMessage,
+  loginWithFirebase,
+  logoutFromFirebase,
+  registerWithFirebase,
+  saveAuthSession,
+  signInWithGooglePopup,
+} from "../components/firebaseAuth";
+
+function Register() {
+  const navigate = useNavigate();
+
+  const [formData, setFormData] = useState({
+    name: "",
+    email: "",
+    password: "",
+  });
+
+  const [loading, setLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
+
+  const handleChange = (e) => {
+    if (errorMessage) {
+      setErrorMessage("");
+    }
+    setFormData({
+      ...formData,
+      [e.target.name]: e.target.value,
+    });
+  };
+
+  // Firebase Email and Password Registration (with safe partial-registration recovery)
+  const handleRegister = async (e) => {
+    e.preventDefault();
+
+    const trimmedName = formData.name.trim();
+    const trimmedEmail = formData.email.trim();
+
+    if (!trimmedName || !trimmedEmail || formData.password.length < 6) {
+      const msg =
+        "Please enter your name, a valid email, and a password of at least 6 characters.";
+      setErrorMessage(msg);
+      alert(msg);
+      return;
+    }
+
+    let createdFirebaseUser = null;
+    let recoveredPartialUser = false;
+
+    try {
+      setLoading(true);
+      setErrorMessage("");
+
+      let firebaseUser;
+
+      try {
+        // Create Firebase account and update display name
+        createdFirebaseUser = await registerWithFirebase(
+          trimmedName,
+          trimmedEmail,
+          formData.password
+        );
+        firebaseUser = createdFirebaseUser;
+      } catch (firebaseError) {
+        if (firebaseError?.code !== "auth/email-already-in-use") {
+          throw firebaseError;
+        }
+
+        // Safe retry: if a prior attempt created the Firebase user but failed before saving in MongoDB,
+        // verify password ownership via signInWithEmailAndPassword and complete MongoDB registration.
+        firebaseUser = await loginWithFirebase(trimmedEmail, formData.password);
+        recoveredPartialUser = true;
+
+        if (trimmedName && firebaseUser.displayName !== trimmedName) {
+          await updateProfile(firebaseUser, { displayName: trimmedName });
+        }
+      }
+
+      // Force refresh token so updated displayName is included
+      const firebaseToken = await firebaseUser.getIdToken(true);
+
+      // Register user in MongoDB
+      const response = await axios.post(
+        `${API_BASE_URL}/api/auth/firebase/register`,
+        {
+          name: trimmedName,
+          rejectIfRegistered: recoveredPartialUser,
+        },
+        {
+          headers: {
+            Authorization: `Bearer ${firebaseToken}`,
+          },
+        }
+      );
+
+      saveAuthSession(response.data);
+
+      alert(response.data?.message || "Registration Successful!");
+
+      navigate("/dashboard");
+    } catch (error) {
+      console.error("Email Registration Error:", error);
+
+      // Clean up newly created Firebase user when backend rejects (e.g. 409/4xx)
+      // or sign out recovered Firebase session so user can retry safely
+      if (createdFirebaseUser && error?.response?.status >= 400 && error?.response?.status < 500) {
+        await createdFirebaseUser.delete().catch(() => {});
+      } else if (createdFirebaseUser || recoveredPartialUser) {
+        await logoutFromFirebase().catch(() => {});
+      }
+
+      const msg = getFirebaseErrorMessage(error, "Registration Failed");
+      setErrorMessage(msg);
+      alert(msg);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Google Registration / Existing Verified Account Linking
+  const handleGoogleSignIn = async () => {
+    try {
+      setLoading(true);
+      setErrorMessage("");
+
+      const firebaseUser = await signInWithGooglePopup();
+      const firebaseToken = await firebaseUser.getIdToken();
+
+      // Backend creates new account or links verified existing account
+      const response = await axios.post(
+        `${API_BASE_URL}/api/auth/firebase/register`,
+        {
+          name: firebaseUser.displayName || "User",
+        },
+        {
+          headers: {
+            Authorization: `Bearer ${firebaseToken}`,
+          },
+        }
+      );
+
+      saveAuthSession(response.data);
+
+      alert(response.data?.message || "Google Registration Successful!");
+
+      navigate("/dashboard");
+    } catch (error) {
+      console.error("Google Registration Error:", error);
+      await logoutFromFirebase().catch(() => {});
+
+      const msg = getFirebaseErrorMessage(error, "Google Registration Failed");
+      setErrorMessage(msg);
+      alert(msg);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-green-50 px-4">
+
+      <div className="w-full max-w-md bg-white p-8 rounded-xl shadow-lg">
+
+        <h2 className="text-2xl font-bold text-center text-green-700 mb-6">
+          Register
+        </h2>
+
+        {errorMessage && (
+          <div className="mb-4 rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700">
+            {errorMessage}
+          </div>
+        )}
+
+        {/* Email Registration */}
+        <form onSubmit={handleRegister} className="space-y-4">
+
+          <input
+            type="text"
+            name="name"
+            placeholder="Full Name"
+            value={formData.name}
+            onChange={handleChange}
+            required
+            className="w-full border border-gray-400 rounded-md p-3 outline-none focus:border-green-600"
+          />
+
+          <input
+            type="email"
+            name="email"
+            placeholder="Email Address"
+            value={formData.email}
+            onChange={handleChange}
+            required
+            className="w-full border border-gray-400 rounded-md p-3 outline-none focus:border-green-600"
+          />
+
+          <input
+            type="password"
+            name="password"
+            placeholder="Password"
+            value={formData.password}
+            onChange={handleChange}
+            minLength={6}
+            required
+            className="w-full border border-gray-400 rounded-md p-3 outline-none focus:border-green-600"
+          />
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full bg-green-700 text-white py-3 rounded-md hover:bg-green-800 disabled:opacity-50"
+          >
+            {loading ? "Please wait..." : "Register"}
+          </button>
+
+        </form>
+
+        {/* OR Divider */}
+        <div className="flex items-center gap-3 my-5">
+
+          <div className="flex-1 border-t border-gray-300"></div>
+
+          <span className="text-gray-500 text-sm">OR</span>
+
+          <div className="flex-1 border-t border-gray-300"></div>
+
+        </div>
+
+        {/* Google Registration */}
+        <button
+          type="button"
+          onClick={handleGoogleSignIn}
+          disabled={loading}
+          className="w-full border border-gray-300 rounded-md py-3 flex items-center justify-center gap-3 hover:bg-gray-50 disabled:opacity-50"
+        >
+
+          <img
+            src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg"
+            alt="Google"
+            className="w-5 h-5"
+          />
+
+          <span className="font-medium text-gray-700">
+            {loading ? "Please wait..." : "Continue with Google"}
+          </span>
+
+        </button>
+
+        {/* Login Link */}
+        <p className="text-center text-sm mt-5">
+
+          Already have an account?{" "}
+
+          <Link
+            to="/login"
+            className="text-green-700 font-semibold hover:underline"
+          >
+            Login
+          </Link>
+
+        </p>
+
+      </div>
+
+    </div>
+  );
+}
+
+export default Register;
+
+===== USER MODEL IMPORT SEARCH =====
+
+server\controllers\authController.js
+:1:const User = 
+require("../models/User");
+server\controllers\chatController.js
+:10:          user: new (require("mo
+ngoose").Types.ObjectId)(req.user.id
+),
+server\controllers\firebaseAuthContr
+oller.js:2:const User = 
+require("../models/User");
+server\routes\authRoutes.js:5:const 
+User = require("../models/User");
+server\services\abdmIdentityService.
+js:2:const User = 
+require("../models/User");
+server\services\abdmScanRegisterServ
+ice.js:5:const User = 
+require("../models/User");
+
+
+
