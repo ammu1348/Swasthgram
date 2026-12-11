@@ -151,14 +151,13 @@ test("doctor directory exposes only verified profiles and isolates admin review 
     ) {
       return false;
     }
-    for (const field of ["hospital", "city", "specialization"]) {
-      if (filter[field] && doctor[field] !== filter[field]) {
-        return false;
-      }
-    }
-    if (filter.name?.$regex) {
-      const regex = new RegExp(filter.name.$regex, filter.name.$options);
-      if (!regex.test(doctor.name)) {
+    for (const field of ["name", "hospital", "city", "specialization"]) {
+      if (filter[field]?.$regex) {
+        const regex = new RegExp(filter[field].$regex, filter[field].$options);
+        if (!regex.test(doctor[field])) {
+          return false;
+        }
+      } else if (filter[field] && doctor[field] !== filter[field]) {
         return false;
       }
     }
@@ -230,9 +229,35 @@ test("doctor directory exposes only verified profiles and isolates admin review 
   }
   assert.equal(findFilters[0].status, "Available");
   assert.equal(findFilters[0].isVerified, true);
-  assert.equal(findFilters[0].hospital, "City Hospital");
-  assert.equal(findFilters[0].city, "Pune");
-  assert.equal(findFilters[0].specialization, "Cardiology");
+  assert.deepEqual(findFilters[0].hospital, {
+    $regex: "City Hospital",
+    $options: "i",
+  });
+  assert.deepEqual(findFilters[0].city, { $regex: "Pune", $options: "i" });
+  assert.deepEqual(findFilters[0].specialization, {
+    $regex: "Cardiology",
+    $options: "i",
+  });
+
+  // Partial filters match, and regex characters in user input are
+  // escaped: "Verified." must not match "Verified Legacy Doctor".
+  const partial = await request(port, "GET", "/api/doctors?city=pun");
+  assert.equal(partial.status, 200);
+  assert.deepEqual(
+    partial.body.doctors.map((doctor) => doctor._id).sort(),
+    ["verified-approved", "verified-legacy"]
+  );
+  const escaped = await request(
+    port,
+    "GET",
+    "/api/doctors?search=Verified."
+  );
+  assert.equal(escaped.status, 200);
+  assert.deepEqual(escaped.body.doctors, []);
+  assert.deepEqual(findFilters[3].name, {
+    $regex: "Verified\\.",
+    $options: "i",
+  });
   assert.deepEqual(findFilters[0].name, {
     $regex: "Verified",
     $options: "i",
@@ -276,7 +301,7 @@ test("doctor directory exposes only verified profiles and isolates admin review 
     unverifiedList.body.doctors.map((doctor) => doctor._id),
     ["legacy-unverified"]
   );
-  assert.equal(findFilters[2].isVerified.$ne, true);
+  assert.equal(findFilters[4].isVerified.$ne, true);
 
   assert.equal(
     (

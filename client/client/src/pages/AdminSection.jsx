@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import { API_BASE_URL } from "../components/firebaseAuth";
@@ -212,6 +212,20 @@ function AdminSection({ section = "dashboard" }) {
   const [form, setForm] = useState(null);
   const [editingId, setEditingId] = useState("");
   const [saving, setSaving] = useState(false);
+  const requestSequence = useRef(0);
+
+  // Search as the admin types, but only 400ms after they pause, so the
+  // list does not reload on every letter. The Search button still works.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const nextSearch = searchInput.trim();
+      if (nextSearch !== search) {
+        setPage(1);
+        setSearch(nextSearch);
+      }
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [searchInput, search]);
 
   const query = useMemo(() => {
     const params = new URLSearchParams({ page: String(page), limit: "20" });
@@ -231,6 +245,7 @@ function AdminSection({ section = "dashboard" }) {
   }, [filter, page, search, section]);
 
   const loadData = useCallback(async () => {
+    const sequence = ++requestSequence.current;
     setLoading(true);
     setError("");
     try {
@@ -240,16 +255,22 @@ function AdminSection({ section = "dashboard" }) {
         }`,
         { headers: getTokenHeaders() }
       );
+      // Ignore slow earlier responses so they cannot overwrite newer results.
+      if (sequence !== requestSequence.current) return;
       setData(response.data);
       setPagination(response.data.pagination || null);
     } catch (requestError) {
+      if (sequence !== requestSequence.current) return;
       console.error("Admin section request failed:", requestError);
+      // Previous data stays on screen; the error banner explains the rest.
       setError(
         requestError.response?.data?.message ||
           "Could not load this section. Please try again."
       );
     } finally {
-      setLoading(false);
+      if (sequence === requestSequence.current) {
+        setLoading(false);
+      }
     }
   }, [config.endpoint, config.key, query]);
 
@@ -831,7 +852,12 @@ function AdminSection({ section = "dashboard" }) {
       )}
 
       {showFormControls && renderForm()}
-      {loading ? (
+      {loading && data && (
+        <p className="mb-4 text-sm font-medium text-green-700" role="status">
+          🔍 Searching…
+        </p>
+      )}
+      {loading && !data ? (
         <div className="loading-state" role="status">
           <p>Loading {title.toLowerCase()}...</p>
         </div>

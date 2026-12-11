@@ -81,27 +81,36 @@ async function syncScheduleBestEffort(doctor) {
   }
 }
 
+// Escape user input before using it in a regex, so characters like
+// "." or "(" are searched literally and cannot break or slow the query.
+function escapeRegex(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function containsFilter(value) {
+  if (typeof value !== "string" || !value.trim()) return null;
+  return {
+    $regex: escapeRegex(value.trim().slice(0, 100)),
+    $options: "i",
+  };
+}
+
 function addDoctorSearchFilters(filter, query) {
   const { search, hospital, city, specialization } = query;
 
-  if (search) {
-    filter.name = {
-      $regex: search,
-      $options: "i",
-    };
-  }
+  // Partial, case-insensitive matching for every search box, so typing
+  // part of a city/hospital/specialization still finds matching doctors.
+  const nameFilter = containsFilter(search);
+  if (nameFilter) filter.name = nameFilter;
 
-  if (hospital) {
-    filter.hospital = hospital;
-  }
+  const hospitalFilter = containsFilter(hospital);
+  if (hospitalFilter) filter.hospital = hospitalFilter;
 
-  if (city) {
-    filter.city = city;
-  }
+  const cityFilter = containsFilter(city);
+  if (cityFilter) filter.city = cityFilter;
 
-  if (specialization) {
-    filter.specialization = specialization;
-  }
+  const specializationFilter = containsFilter(specialization);
+  if (specializationFilter) filter.specialization = specializationFilter;
 
   return filter;
 }

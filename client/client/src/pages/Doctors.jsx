@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -11,58 +11,96 @@ function Doctors() {
 
   const [doctors, setDoctors] = useState([]);
   const [unverifiedDoctors, setUnverifiedDoctors] = useState([]);
-  const [loading, setLoading] = useState(true);
+  // Full-page loading is only for the very first load. While searching,
+  // the previous results stay on screen with a small indicator, so the
+  // search box never disappears while the user is typing.
+  const [initialLoading, setInitialLoading] = useState(true);
+  const [searching, setSearching] = useState(false);
+  const [loadError, setLoadError] = useState("");
   const [showUnverified, setShowUnverified] = useState(false);
 
-  // Search & Filter
+  // Search & Filter inputs (update instantly so typing feels normal)
   const [search, setSearch] = useState("");
   const [city, setCity] = useState("");
   const [hospital, setHospital] = useState("");
   const [specialization, setSpecialization] = useState("");
 
-  const fetchDoctors = useCallback(async () => {
-    try {
-      setLoading(true);
-      const adminUnverifiedView =
-        showUnverified && user?.role === "admin";
-
-      const res = await axios.get(
-        adminUnverifiedView
-          ? API_BASE_URL + "/api/doctors/admin/unverified"
-          : API_BASE_URL + "/api/doctors",
-        {
-          params: {
-            search,
-            city,
-            hospital,
-            specialization,
-          },
-          ...(adminUnverifiedView
-            ? {
-                headers: {
-                  Authorization: `Bearer ${localStorage.getItem("token")}`,
-                },
-              }
-            : {}),
-        }
-      );
-
-      if (adminUnverifiedView) {
-        setUnverifiedDoctors(res.data.doctors);
-      } else {
-        setDoctors(res.data.doctors);
-      }
-    } catch (error) {
-      console.error(error);
-      alert(t("doctors.loadFailed"));
-    } finally {
-      setLoading(false);
-    }
-  }, [search, city, hospital, specialization, showUnverified, user?.role]);
+  // The filters actually sent to the API. They update 400ms after the
+  // user stops typing, so one API call is made per pause, not per letter.
+  const [debouncedFilters, setDebouncedFilters] = useState({
+    search: "",
+    city: "",
+    hospital: "",
+    specialization: "",
+  });
 
   useEffect(() => {
-    void Promise.resolve().then(fetchDoctors);
-  }, [fetchDoctors]);
+    const timer = setTimeout(() => {
+      setDebouncedFilters((previous) =>
+        previous.search === search &&
+        previous.city === city &&
+        previous.hospital === hospital &&
+        previous.specialization === specialization
+          ? previous
+          : { search, city, hospital, specialization }
+      );
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [search, city, hospital, specialization]);
+
+  // Ignore slow earlier responses so they cannot overwrite newer results.
+  const requestSequence = useRef(0);
+  const loadFailedMessage = useRef("");
+  loadFailedMessage.current = t("doctors.loadFailed");
+  const isAdmin = user?.role === "admin";
+
+  useEffect(() => {
+    const sequence = ++requestSequence.current;
+    const adminUnverifiedView = showUnverified && isAdmin;
+
+    const fetchDoctors = async () => {
+      setSearching(true);
+      try {
+        const res = await axios.get(
+          adminUnverifiedView
+            ? API_BASE_URL + "/api/doctors/admin/unverified"
+            : API_BASE_URL + "/api/doctors",
+          {
+            params: debouncedFilters,
+            ...(adminUnverifiedView
+              ? {
+                  headers: {
+                    Authorization: `Bearer ${localStorage.getItem("token")}`,
+                  },
+                }
+              : {}),
+          }
+        );
+
+        if (sequence !== requestSequence.current) return;
+
+        if (adminUnverifiedView) {
+          setUnverifiedDoctors(res.data.doctors);
+        } else {
+          setDoctors(res.data.doctors);
+        }
+        setLoadError("");
+      } catch (error) {
+        if (sequence !== requestSequence.current) return;
+        console.error(error);
+        // Keep the previous results visible; show a small error note
+        // instead of blocking the page with an alert.
+        setLoadError(loadFailedMessage.current);
+      } finally {
+        if (sequence === requestSequence.current) {
+          setSearching(false);
+          setInitialLoading(false);
+        }
+      }
+    };
+
+    void fetchDoctors();
+  }, [debouncedFilters, showUnverified, isAdmin]);
 
   const handleBook = (doctor) => {
     navigate("/appointment", {
@@ -74,7 +112,7 @@ function Doctors() {
 
   const visibleDoctors = showUnverified ? unverifiedDoctors : doctors;
 
-  if (loading) {
+  if (initialLoading) {
     return (
       <div className="page">
         <div className="loading-state">
@@ -167,7 +205,19 @@ function Doctors() {
         </div>
       </div>
 
-      {visibleDoctors.length === 0 ? (
+      {searching && (
+        <p className="mt-4 text-sm font-medium text-green-700" role="status">
+          🔍 {t("common.loading")}
+        </p>
+      )}
+
+      {loadError && (
+        <p className="mt-4 text-sm font-medium text-red-600" role="alert">
+          {loadError}
+        </p>
+      )}
+
+      {visibleDoctors.length === 0 && !searching ? (
         <div className="empty-state mt-8">
           <h2 className="empty-state-title">
             {showUnverified
@@ -178,8 +228,17 @@ function Doctors() {
             {t("doctors.tryDifferent")}
           </p>
         </div>
+      ) : visibleDoctors.length === 0 ? (
+        <div className="loading-state mt-8" role="status">
+          {t("common.loading")}
+        </div>
       ) : (
-        <div className="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+        <div
+          aria-busy={searching}
+          className={`mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3 ${
+            searching ? "opacity-60" : ""
+          }`}
+        >
           {visibleDoctors.map((doctor) => (
             <article
               key={doctor._id}
