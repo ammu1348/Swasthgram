@@ -359,9 +359,20 @@ function MyAppointments() {
                       {getStatusLabel(appointment.status)}
                     </span>
                     {appointment.paymentStatus === "paid" && (
-                      <span className="badge badge-green">
-                        {t("payment.paid")}
-                      </span>
+                      <>
+                        <span className="badge badge-green">
+                          {t("payment.paid")}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            navigate(`/receipt/${appointment._id}`)
+                          }
+                          className="btn btn-secondary btn-sm"
+                        >
+                          🧾 {t("payment.viewReceipt")}
+                        </button>
+                      </>
                     )}
                     {appointment.paymentStatus === "failed" &&
                       appointment.status !== "Cancelled" && (

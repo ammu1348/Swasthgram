@@ -6,6 +6,7 @@ const {
   verifyPayment,
   handleRazorpayWebhook,
   getAppointmentPayment,
+  getPaymentReceipt,
 } = require("../controllers/paymentController");
 
 const authMiddleware = require("../middleware/authMiddleware");
@@ -35,6 +36,15 @@ router.get(
   authMiddleware,
   requireRoles("patient", "admin"),
   getAppointmentPayment
+);
+
+// Receipt data for a paid appointment. The controller allows the patient
+// who owns the appointment, an admin, or the doctor of that appointment.
+router.get(
+  "/receipt/:appointmentId",
+  authMiddleware,
+  requireRoles("patient", "admin", "doctor"),
+  getPaymentReceipt
 );
 
 module.exports = router;

@@ -3,6 +3,7 @@ const mongoose = require("mongoose");
 const Appointment = require("../models/Appointment");
 const Doctor = require("../models/Doctor");
 const Payment = require("../models/Payment");
+const User = require("../models/User");
 const { createNotification } = require("./notificationController");
 const {
   getRazorpayConfig,
@@ -505,11 +506,146 @@ const getAppointmentPayment = async (req, res) => {
   }
 };
 
+/**
+ * Stable, human-readable receipt number derived only from the stored
+ * payment record, e.g. SG-20261211-EEBKY1. No separate counter is kept,
+ * so the same payment always produces the same receipt number.
+ */
+function buildReceiptNumber(payment) {
+  const created = payment.createdAt ? new Date(payment.createdAt) : new Date();
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(created);
+  const values = Object.fromEntries(
+    parts
+      .filter((part) => part.type !== "literal")
+      .map((part) => [part.type, part.value])
+  );
+  const suffixSource = String(
+    payment.razorpayPaymentId || payment.razorpayOrderId || payment._id || ""
+  )
+    .replace(/[^a-z0-9]/gi, "")
+    .toUpperCase();
+  const suffix = suffixSource.slice(-6).padStart(6, "0");
+  return `SG-${values.year}${values.month}${values.day}-${suffix}`;
+}
+
+const getPaymentReceipt = async (req, res) => {
+  try {
+    const { appointmentId } = req.params;
+    if (!mongoose.isValidObjectId(appointmentId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Appointment ID is invalid.",
+      });
+    }
+
+    const appointment = await Appointment.findById(appointmentId);
+    if (!appointment) {
+      return res.status(404).json({
+        success: false,
+        message: "Appointment not found.",
+      });
+    }
+
+    let allowed =
+      req.user.role === "admin" ||
+      String(appointment.patient) === String(req.user.id);
+
+    if (!allowed && req.user.role === "doctor") {
+      const doctorProfile = await Doctor.findOne({ userId: req.user.id })
+        .select("_id")
+        .lean();
+      allowed =
+        Boolean(doctorProfile) &&
+        String(doctorProfile._id) === String(appointment.doctor);
+    }
+
+    if (!allowed) {
+      return res.status(403).json({
+        success: false,
+        message: "You can only view your own payment receipt.",
+      });
+    }
+
+    if (appointment.paymentStatus !== "paid") {
+      return res.status(400).json({
+        success: false,
+        message: "Receipt is available after payment.",
+      });
+    }
+
+    let payment = null;
+    if (appointment.payment) {
+      payment = await Payment.findOne({
+        _id: appointment.payment,
+        appointment: appointment._id,
+        status: "paid",
+      });
+    }
+    if (!payment) {
+      payment = await Payment.findOne({
+        appointment: appointment._id,
+        status: "paid",
+      }).sort({ createdAt: -1 });
+    }
+
+    if (!payment) {
+      return res.status(400).json({
+        success: false,
+        message: "Receipt is available after payment.",
+      });
+    }
+
+    const [patient, doctor] = await Promise.all([
+      User.findById(appointment.patient).select("name email").lean(),
+      Doctor.findById(appointment.doctor)
+        .select("name specialization hospital")
+        .lean(),
+    ]);
+
+    return res.status(200).json({
+      success: true,
+      receipt: {
+        receiptNumber: buildReceiptNumber(payment),
+        patientName: patient?.name || "Patient",
+        patientEmail: patient?.email || "",
+        doctorName: doctor?.name || "Doctor",
+        doctorSpecialization: doctor?.specialization || "",
+        hospital: appointment.hospital || doctor?.hospital || "",
+        appointmentId: appointment._id,
+        appointmentDate: appointment.date,
+        appointmentTime: appointment.time,
+        appointmentStatus: appointment.status,
+        amount: payment.amount / 100,
+        amountPaise: payment.amount,
+        currency: payment.currency,
+        paymentStatus: "paid",
+        razorpayPaymentId: payment.razorpayPaymentId,
+        razorpayOrderId: payment.razorpayOrderId,
+        // updatedAt is when the payment record was marked paid.
+        paymentDate: payment.updatedAt || payment.createdAt,
+      },
+    });
+  } catch (error) {
+    console.error("Get Payment Receipt Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Could not load payment receipt.",
+    });
+  }
+};
+
 module.exports = {
   createPaymentOrder,
   verifyPayment,
   handleRazorpayWebhook,
   getAppointmentPayment,
+  getPaymentReceipt,
+  buildReceiptNumber,
   verifyCheckoutSignature,
   signatureMatches,
 };

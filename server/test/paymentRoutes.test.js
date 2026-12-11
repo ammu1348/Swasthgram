@@ -563,3 +563,150 @@ test(
     assert.equal(webhook.status, 503);
   }
 );
+
+test(
+  "payment receipt is available to owner, admin and appointment doctor after payment",
+  { timeout: 120000 },
+  async (t) => {
+    const ctx = await setupPaymentTest(t, "swasthgram_payment_receipt_test");
+    const appointment = await ctx.createAppointment();
+
+    // Unpaid appointment has no receipt yet.
+    const unpaidReceipt = await request(
+      ctx.port,
+      "GET",
+      `/api/payments/receipt/${appointment._id}`,
+      ctx.patientToken
+    );
+    assert.equal(unpaidReceipt.status, 400);
+    assert.equal(
+      unpaidReceipt.body.message,
+      "Receipt is available after payment."
+    );
+
+    const order = await request(
+      ctx.port,
+      "POST",
+      "/api/payments/orders",
+      ctx.patientToken,
+      { appointmentId: String(appointment._id) }
+    );
+    assert.equal(order.status, 201);
+
+    const verified = await request(
+      ctx.port,
+      "POST",
+      "/api/payments/verify",
+      ctx.patientToken,
+      {
+        razorpay_order_id: order.body.orderId,
+        razorpay_payment_id: "pay_receipt_ABC123",
+        razorpay_signature: checkoutSignature(
+          order.body.orderId,
+          "pay_receipt_ABC123"
+        ),
+      }
+    );
+    assert.equal(verified.status, 200);
+
+    assert.equal(
+      (
+        await request(
+          ctx.port,
+          "GET",
+          `/api/payments/receipt/${appointment._id}`,
+          null
+        )
+      ).status,
+      401
+    );
+
+    const ownerReceipt = await request(
+      ctx.port,
+      "GET",
+      `/api/payments/receipt/${appointment._id}`,
+      ctx.patientToken
+    );
+    assert.equal(ownerReceipt.status, 200);
+    assert.match(
+      ownerReceipt.body.receipt.receiptNumber,
+      /^SG-\d{8}-ABC123$/
+    );
+    assert.equal(ownerReceipt.body.receipt.amount, 301);
+    assert.equal(ownerReceipt.body.receipt.amountPaise, 30100);
+    assert.equal(ownerReceipt.body.receipt.currency, "INR");
+    assert.equal(
+      ownerReceipt.body.receipt.razorpayPaymentId,
+      "pay_receipt_ABC123"
+    );
+    assert.equal(
+      ownerReceipt.body.receipt.razorpayOrderId,
+      order.body.orderId
+    );
+    assert.equal(ownerReceipt.body.receipt.patientName, "Payment Patient");
+    assert.equal(ownerReceipt.body.receipt.doctorName, "Dr. Payment Test");
+    assert.equal(
+      ownerReceipt.body.receipt.doctorSpecialization,
+      "General Physician"
+    );
+    assert.equal(ownerReceipt.body.receipt.hospital, "City Care Hospital");
+    assert.equal(ownerReceipt.body.receipt.appointmentStatus, "Confirmed");
+    assert.equal(ownerReceipt.body.receipt.paymentStatus, "paid");
+    assert.ok(ownerReceipt.body.receipt.paymentDate);
+
+    assert.equal(
+      (
+        await request(
+          ctx.port,
+          "GET",
+          `/api/payments/receipt/${appointment._id}`,
+          ctx.otherPatientToken
+        )
+      ).status,
+      403
+    );
+    assert.equal(
+      (
+        await request(
+          ctx.port,
+          "GET",
+          `/api/payments/receipt/${appointment._id}`,
+          ctx.adminToken
+        )
+      ).status,
+      200
+    );
+
+    const doctorUser = await User.create({
+      name: "Receipt Doctor",
+      email: "receipt-doctor@example.test",
+      role: "doctor",
+    });
+    await Doctor.findByIdAndUpdate(ctx.doctor._id, {
+      userId: doctorUser._id,
+    });
+    const doctorToken = jwt.sign(
+      { id: String(doctorUser._id), role: "doctor" },
+      process.env.JWT_SECRET
+    );
+    assert.equal(
+      (
+        await request(
+          ctx.port,
+          "GET",
+          `/api/payments/receipt/${appointment._id}`,
+          doctorToken
+        )
+      ).status,
+      200
+    );
+
+    const missingReceipt = await request(
+      ctx.port,
+      "GET",
+      `/api/payments/receipt/${new mongoose.Types.ObjectId()}`,
+      ctx.patientToken
+    );
+    assert.equal(missingReceipt.status, 404);
+  }
+);

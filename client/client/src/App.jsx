@@ -10,6 +10,7 @@ import Dashboard from "./pages/Dashboard";
 import Appointment from "./pages/Appointment";
 import MyAppointments from "./pages/MyAppointments";
 import Notifications from "./pages/Notifications";
+import Receipt from "./pages/Receipt";
 
 import Doctors from "./pages/Doctors";
 import DoctorProfile from "./pages/DoctorProfile";
@@ -151,8 +152,14 @@ function App() {
         }
       />
 
-
-
+      <Route
+        path="/receipt/:appointmentId"
+        element={
+          <ProtectedRoute>
+            <Receipt />
+          </ProtectedRoute>
+        }
+      />
 
       {/* ================= NOTIFICATIONS ================= */}
 
