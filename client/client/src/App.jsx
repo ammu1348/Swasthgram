@@ -43,6 +43,7 @@ import AbdmScanPay from "./pages/AbdmScanPay";
 import AbdmScanRegister from "./pages/AbdmScanRegister";
 
 import ProtectedRoute from "./components/ProtectedRoute";
+import AdminRoute from "./components/AdminRoute";
 import AdminLayout from "./components/AdminLayout";
 import AdminSection from "./pages/AdminSection";
 
@@ -93,9 +94,9 @@ function App() {
       <Route
         path="/admin"
         element={
-          <ProtectedRoute>
+          <AdminRoute>
             <AdminLayout />
-          </ProtectedRoute>
+          </AdminRoute>
         }
       >
         <Route index element={<AdminSection section="dashboard" />} />
