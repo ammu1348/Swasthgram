@@ -11,6 +11,7 @@ import Appointment from "./pages/Appointment";
 import MyAppointments from "./pages/MyAppointments";
 import Notifications from "./pages/Notifications";
 import Receipt from "./pages/Receipt";
+import SymptomChecker from "./pages/SymptomChecker";
 
 import Doctors from "./pages/Doctors";
 import DoctorProfile from "./pages/DoctorProfile";
@@ -162,6 +163,15 @@ function App() {
       />
 
       {/* ================= NOTIFICATIONS ================= */}
+
+      <Route
+        path="/symptom-checker"
+        element={
+          <ProtectedRoute>
+            <SymptomChecker />
+          </ProtectedRoute>
+        }
+      />
 
       <Route
         path="/notifications"

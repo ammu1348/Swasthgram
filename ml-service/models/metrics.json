@@ -1,0 +1,41 @@
+{
+  "symptom_model": {
+    "dataset": "Disease Symptom Prediction (132 symptoms, 41 conditions)",
+    "raw_rows": 4920,
+    "unique_rows_used": 304,
+    "symptoms": 131,
+    "conditions": 41,
+    "model": "random_forest",
+    "cv_accuracy": 1.0,
+    "all_cv_scores": {
+      "random_forest": 1.0,
+      "logistic_regression": 1.0
+    },
+    "holdout_accuracy": 1.0,
+    "note": "Duplicates removed before splitting; accuracy is on unique symptom patterns from a small curated dataset, NOT clinical validation."
+  },
+  "diabetes_model": {
+    "dataset": "Pima Indians Diabetes (UCI / NIDDK)",
+    "rows": 768,
+    "features": [
+      "pregnancies",
+      "glucose",
+      "blood_pressure",
+      "skin_thickness",
+      "insulin",
+      "bmi",
+      "diabetes_pedigree",
+      "age"
+    ],
+    "model": "logistic_regression",
+    "cv_roc_auc": 0.8366,
+    "all_cv_scores": {
+      "logistic_regression": 0.8366,
+      "random_forest": 0.8262
+    },
+    "holdout_roc_auc": 0.813,
+    "holdout_accuracy": 0.7078,
+    "note": "Trained on adult women of Pima Indian heritage; risk estimate may not generalise to all populations. Not a diagnosis."
+  },
+  "seed": 42
+}

@@ -248,6 +248,13 @@ function Dashboard() {
       color: "bg-purple-50",
     },
     {
+      title: t("dashboard.menuSymptomChecker"),
+      description: t("dashboard.menuSymptomCheckerDesc"),
+      icon: "🩺",
+      path: "/symptom-checker",
+      color: "bg-rose-50",
+    },
+    {
       title: t("dashboard.menuAiHistory"),
       description: t("dashboard.menuAiHistoryDesc"),
       icon: "🧠",

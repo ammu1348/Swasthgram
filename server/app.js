@@ -42,6 +42,7 @@ const dashboardRoutes = require("./routes/dashboardRoutes");
 const adminRoutes = require("./routes/adminRoutes");
 const notificationRoutes = require("./routes/notificationRoutes");
 const paymentRoutes = require("./routes/paymentRoutes");
+const mlRoutes = require("./routes/mlRoutes");
 
 
 
@@ -190,6 +191,8 @@ app.use("/api/admin", adminRoutes);
 app.use("/api/notifications", notificationRoutes);
 
 app.use("/api/payments", paymentRoutes);
+
+app.use("/api/ml", mlRoutes);
 
 
 // ==========================

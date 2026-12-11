@@ -333,7 +333,9 @@
     "welcomeBack": "Welcome back 👋",
     "yourOverview": "Your Overview",
     "menuNotifications": "Notifications",
-    "menuNotificationsDesc": "See appointment, prescription and application updates."
+    "menuNotificationsDesc": "See appointment, prescription and application updates.",
+    "menuSymptomChecker": "Symptom Checker",
+    "menuSymptomCheckerDesc": "Check symptoms and diabetes risk with ML."
   },
   "emergency": {
     "addContact": "➕ Add Contact",
@@ -450,5 +452,40 @@
     "noNotificationsDesc": "When something happens — an appointment, a prescription, or an application update — it will show up here.",
     "new": "New",
     "backToDashboard": "Back to Dashboard"
+  },
+  "symptomChecker": {
+    "title": "Symptom Checker & Health Risk",
+    "subtitle": "Select your symptoms to see possible conditions, or check your diabetes risk. This helps you decide which doctor to see.",
+    "disclaimer": "This is an educational ML estimate, not a medical diagnosis. Always consult a qualified doctor.",
+    "tabSymptoms": "Symptom Checker",
+    "tabRisk": "Diabetes Risk",
+    "searchLabel": "Search and select your symptoms",
+    "searchPlaceholder": "Type a symptom, e.g. cough, fever, itching",
+    "loadingSymptoms": "Loading symptoms... (first time may take up to a minute)",
+    "selectedCount": "{{count}} symptom(s) selected",
+    "checkButton": "Check Symptoms",
+    "checking": "Checking...",
+    "checkFailed": "Could not check right now. Please try again in a minute.",
+    "loadFailed": "Could not load symptoms. The ML service may still be starting; please refresh in a minute.",
+    "slowNote": "First request may take up to a minute while the ML service wakes up.",
+    "emergencyWarning": "Some selected symptoms can be signs of a medical emergency. Go to the nearest emergency department or call an ambulance (108 / 112) immediately.",
+    "possibleConditions": "Possible conditions (ML estimate)",
+    "seeDoctor": "Suggested doctor",
+    "urgent": "See a doctor soon",
+    "bookDoctor": "Book a Doctor",
+    "riskTitle": "Diabetes Risk Check",
+    "riskSubtitle": "Enter your latest values. Glucose and BP from a recent test/report work best.",
+    "riskAge": "Age (years)",
+    "riskGlucose": "Glucose (mg/dL)",
+    "riskBp": "Blood pressure - lower number / diastolic (mm Hg)",
+    "riskHeight": "Height (cm)",
+    "riskWeight": "Weight (kg)",
+    "riskPregnancies": "Pregnancies (if applicable, else leave blank)",
+    "riskButton": "Check My Risk",
+    "riskInvalidBmi": "Please enter a valid height and weight.",
+    "riskLevel": "Diabetes risk",
+    "risk_low": "Low",
+    "risk_moderate": "Moderate",
+    "risk_high": "High"
   }
 }
