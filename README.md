@@ -35,14 +35,23 @@ The interface is designed to stay understandable for first-time digital users: s
 
 ![Swasthgram landing page with 3D healthcare hero](docs/screenshots/landing.png)
 
-<!-- TODO screenshots: add the files below, then remove the comment markers around each image line.
-![Patient dashboard](docs/screenshots/dashboard.png)
-![Verified doctor directory](docs/screenshots/doctors.png)
-![Appointment booking with available slots](docs/screenshots/booking.png)
-![In-app notifications](docs/screenshots/notifications.png)
+| Patient dashboard | Verified doctors |
+| --- | --- |
+| ![Patient dashboard](docs/screenshots/dashboard.png) | ![Verified doctor directory](docs/screenshots/doctors.png) |
+
+| Booked appointment — paid, with receipt | ML symptom checker |
+| --- | --- |
+| ![Booked appointment with payment and receipt](docs/screenshots/booking.png) | ![ML symptom checker results](docs/screenshots/symptom-checker.png) |
+
+| Nearby healthcare map | Notifications |
+| --- | --- |
+| ![Nearby hospitals and clinics on a map](docs/screenshots/nearby-map.png) | ![In-app notifications](docs/screenshots/notifications.png) |
+
+| AI health assistant | Healthcare services |
+| --- | --- |
+| ![AI health assistant](docs/screenshots/ai-assistant.png) | ![Healthcare services grid](docs/screenshots/services.png) |
+
 ![Admin panel](docs/screenshots/admin.png)
-![ML symptom checker](docs/screenshots/symptom-checker.png)
--->
 
 ---
 
