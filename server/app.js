@@ -1,6 +1,6 @@
 const express = require("express");
-const cors = require("cors");
 const dotenv = require("dotenv");
+const { applySecurity } = require("./middleware/security");
 
 // Load Environment Variables
 dotenv.config();
@@ -57,9 +57,28 @@ const app = express();
 // Middleware
 // ==========================
 
-app.use(cors());
+// Helmet headers, CORS allowlist and rate limiting
+// (see middleware/security.js). CORS_ORIGIN env can override origins.
+applySecurity(app);
 
-app.use(express.json());
+// ABDM server-to-server callbacks can carry large encrypted health-data
+// bundles, so their paths get a bigger JSON limit. This parser runs
+// first for those paths; the stricter global limit below then skips
+// bodies that are already parsed.
+app.use(
+    [
+        "/api/v3/patient-record",
+        "/health-information",
+        "/v3/patient",
+        "/api/v3/hip/patient",
+    ],
+    express.json({ limit: "10mb" })
+);
+
+// Every other JSON payload in this API is small (AI chat messages are
+// capped at 5000 characters), so 1mb is generous and blocks abuse.
+// Health-record uploads are multipart and keep their own 10 MB limit.
+app.use(express.json({ limit: "1mb" }));
 
 
 
@@ -158,6 +177,7 @@ app.use(
 );
 
 app.use("/api/admin", adminRoutes);
+
 app.use("/api/notifications", notificationRoutes);
 
 
@@ -207,6 +227,42 @@ app.use((req, res) => {
 
 
 // ==========================
+// JSON Body Errors (oversized / malformed payloads)
+// ==========================
+
+app.use((error, req, res, next) => {
+
+    if (error?.type === "entity.too.large") {
+
+        return res.status(413).json({
+
+            success: false,
+
+            message: "Request payload is too large."
+
+        });
+
+    }
+
+    if (error?.type === "entity.parse.failed") {
+
+        return res.status(400).json({
+
+            success: false,
+
+            message: "Request body must be valid JSON."
+
+        });
+
+    }
+
+    return next(error);
+
+});
+
+
+
+// ==========================
 // Start Server
 // ==========================
 
@@ -220,4 +276,3 @@ app.listen(PORT, () => {
     );
 
 });
-// auto-deploy test
