@@ -2,6 +2,8 @@ import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 import en from "./i18n/locales/en.json";
 import hi from "./i18n/locales/hi.json";
+import paymentEn from "./i18n/locales/payment.en.json";
+import paymentHi from "./i18n/locales/payment.hi.json";
 
 const STORAGE_KEY = "swasthgram-lang";
 
@@ -19,8 +21,8 @@ function detectLanguage() {
 
 i18n.use(initReactI18next).init({
   resources: {
-    en: { translation: en },
-    hi: { translation: hi },
+    en: { translation: { ...en, payment: paymentEn } },
+    hi: { translation: { ...hi, payment: paymentHi } },
   },
   lng: detectLanguage(),
   fallbackLng: "en",

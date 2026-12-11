@@ -41,6 +41,7 @@ const chatRoutes = require("./routes/chatRoutes");
 const dashboardRoutes = require("./routes/dashboardRoutes");
 const adminRoutes = require("./routes/adminRoutes");
 const notificationRoutes = require("./routes/notificationRoutes");
+const paymentRoutes = require("./routes/paymentRoutes");
 
 
 
@@ -60,6 +61,14 @@ const app = express();
 // Helmet headers, CORS allowlist and rate limiting
 // (see middleware/security.js). CORS_ORIGIN env can override origins.
 applySecurity(app);
+
+// Razorpay webhook signatures are computed over the exact raw bytes.
+// This parser must run before every JSON parser for this one path; the
+// payment router itself is mounted with the other API routes below.
+app.use(
+    "/api/payments/webhook",
+    express.raw({ type: "application/json", limit: "1mb" })
+);
 
 // ABDM server-to-server callbacks can carry large encrypted health-data
 // bundles, so their paths get a bigger JSON limit. This parser runs
@@ -179,6 +188,8 @@ app.use(
 app.use("/api/admin", adminRoutes);
 
 app.use("/api/notifications", notificationRoutes);
+
+app.use("/api/payments", paymentRoutes);
 
 
 // ==========================

@@ -6,8 +6,8 @@ const notificationSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       required: true,
+      index: true,
     },
-
     type: {
       type: String,
       enum: [
@@ -16,27 +16,24 @@ const notificationSchema = new mongoose.Schema(
         "appointment_rescheduled",
         "application_status",
         "prescription",
+        "payment",
       ],
       required: true,
     },
-
     title: {
       type: String,
       required: true,
       trim: true,
     },
-
     body: {
       type: String,
       required: true,
       trim: true,
     },
-
     refId: {
       type: mongoose.Schema.Types.ObjectId,
       default: null,
     },
-
     read: {
       type: Boolean,
       default: false,

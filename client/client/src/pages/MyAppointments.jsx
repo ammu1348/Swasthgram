@@ -4,6 +4,37 @@ import { useTranslation } from "react-i18next";
 import axios from "axios";
 import { API_BASE_URL } from "../components/firebaseAuth";
 
+let razorpayCheckoutPromise = null;
+
+function loadRazorpayCheckout() {
+  if (window.Razorpay) {
+    return Promise.resolve(window.Razorpay);
+  }
+
+  if (!razorpayCheckoutPromise) {
+    razorpayCheckoutPromise = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "https://checkout.razorpay.com/v1/checkout.js";
+      script.async = true;
+      script.onload = () => {
+        if (window.Razorpay) {
+          resolve(window.Razorpay);
+        } else {
+          razorpayCheckoutPromise = null;
+          reject(new Error("Razorpay checkout did not load."));
+        }
+      };
+      script.onerror = () => {
+        razorpayCheckoutPromise = null;
+        reject(new Error("Razorpay checkout did not load."));
+      };
+      document.body.appendChild(script);
+    });
+  }
+
+  return razorpayCheckoutPromise;
+}
+
 function getStoredUser() {
   try {
     return JSON.parse(localStorage.getItem("user")) || {};
@@ -47,6 +78,7 @@ function MyAppointments() {
   const [user] = useState(getStoredUser);
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [payingId, setPayingId] = useState("");
   const [reschedulingId, setReschedulingId] = useState("");
   const [rescheduleDate, setRescheduleDate] = useState("");
   const [availableSlots, setAvailableSlots] = useState([]);
@@ -95,6 +127,75 @@ function MyAppointments() {
   useEffect(() => {
     void Promise.resolve().then(fetchAppointments);
   }, [fetchAppointments]);
+
+  const handlePayAppointment = async (appointment) => {
+    const token = localStorage.getItem("token");
+    const headers = { Authorization: `Bearer ${token}` };
+    setPayingId(appointment._id);
+
+    try {
+      const RazorpayCheckout = await loadRazorpayCheckout();
+      const orderResponse = await axios.post(
+        `${API_BASE_URL}/api/payments/orders`,
+        { appointmentId: appointment._id },
+        { headers }
+      );
+      const { orderId, amount, currency, keyId } = orderResponse.data;
+
+      const checkout = new RazorpayCheckout({
+        key: keyId,
+        amount,
+        currency,
+        name: "SwasthGram",
+        description: t("payment.description", {
+          doctor: appointment.doctor?.name || "SwasthGram",
+        }),
+        order_id: orderId,
+        prefill: {
+          name: user.name || "",
+          email: user.email || "",
+        },
+        theme: { color: "#16a34a" },
+        modal: {
+          ondismiss: () => {
+            setPayingId("");
+            alert(t("payment.cancelled"));
+            void fetchAppointments();
+          },
+        },
+        handler: async (paymentResponse) => {
+          try {
+            await axios.post(
+              `${API_BASE_URL}/api/payments/verify`,
+              paymentResponse,
+              { headers }
+            );
+            alert(t("payment.success"));
+          } catch (error) {
+            console.error(error);
+            alert(
+              error.response?.data?.message || t("payment.verifyFailed")
+            );
+          } finally {
+            setPayingId("");
+            await fetchAppointments();
+          }
+        },
+      });
+
+      checkout.on("payment.failed", () => {
+        setPayingId("");
+        alert(t("payment.failed"));
+        void fetchAppointments();
+      });
+
+      checkout.open();
+    } catch (error) {
+      console.error(error);
+      setPayingId("");
+      alert(error.response?.data?.message || t("payment.startFailed"));
+    }
+  };
 
   const handleCancelAppointment = async (id) => {
     const confirmCancel = window.confirm(
@@ -251,11 +352,24 @@ function MyAppointments() {
                 </td>
                 <td>{appointment.time}</td>
                 <td>
-                  <span
-                    className={`badge ${getStatusBadgeClass(appointment.status)}`}
-                  >
-                    {getStatusLabel(appointment.status)}
-                  </span>
+                  <div className="flex flex-col items-start gap-2">
+                    <span
+                      className={`badge ${getStatusBadgeClass(appointment.status)}`}
+                    >
+                      {getStatusLabel(appointment.status)}
+                    </span>
+                    {appointment.paymentStatus === "paid" && (
+                      <span className="badge badge-green">
+                        {t("payment.paid")}
+                      </span>
+                    )}
+                    {appointment.paymentStatus === "failed" &&
+                      appointment.status !== "Cancelled" && (
+                        <span className="badge badge-red">
+                          {t("payment.paymentFailed")}
+                        </span>
+                      )}
+                  </div>
                 </td>
                 <td>
                   {user.role === "doctor" ? (
@@ -289,6 +403,27 @@ function MyAppointments() {
                     </button>
                   ) : (
                     <div className="flex flex-col items-start gap-2">
+                      {user.role === "patient" &&
+                        appointment.status === "Pending" &&
+                        appointment.paymentStatus !== "paid" && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void handlePayAppointment(appointment)
+                            }
+                            disabled={payingId === appointment._id}
+                            className="btn btn-primary btn-sm"
+                          >
+                            💳{" "}
+                            {payingId === appointment._id
+                              ? t("payment.processing")
+                              : appointment.doctor?.fee
+                                ? t("payment.pay", {
+                                    fee: appointment.doctor.fee,
+                                  })
+                                : t("payment.payNow")}
+                          </button>
+                        )}
                       {canRescheduleAppointments && (
                         <button
                           type="button"
