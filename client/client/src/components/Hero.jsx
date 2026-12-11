@@ -59,26 +59,49 @@ function Hero() {
             </a>
           </div>
 
+          {/* Honest capability highlights — only features that work
+              today. No invented user/village/satisfaction numbers;
+              real stats can replace these after launch. */}
           <div className="flex flex-wrap gap-6 mt-10 sm:gap-8">
 
             <div>
-              <h2 className="text-3xl font-bold text-green-700">500+</h2>
-              <p className="text-gray-600">Villages</p>
+              <p className="text-3xl" aria-hidden="true">🩺</p>
+              <p className="mt-1 font-semibold text-green-800">
+                Verified Doctors
+              </p>
+              <p className="text-sm text-gray-600">
+                Checked doctor profiles
+              </p>
             </div>
 
             <div>
-              <h2 className="text-3xl font-bold text-green-700">200+</h2>
-              <p className="text-gray-600">ASHA Workers</p>
+              <p className="text-3xl" aria-hidden="true">📅</p>
+              <p className="mt-1 font-semibold text-green-800">
+                Easy Booking
+              </p>
+              <p className="text-sm text-gray-600">
+                Instant booking alerts
+              </p>
             </div>
 
             <div>
-              <h2 className="text-3xl font-bold text-green-700">24/7</h2>
-              <p className="text-gray-600">Telemedicine</p>
+              <p className="text-3xl" aria-hidden="true">🌐</p>
+              <p className="mt-1 font-semibold text-green-800">
+                Hindi + English
+              </p>
+              <p className="text-sm text-gray-600">
+                Use in your language
+              </p>
             </div>
 
             <div>
-              <h2 className="text-3xl font-bold text-green-700">98%</h2>
-              <p className="text-gray-600">Patient Satisfaction</p>
+              <p className="text-3xl" aria-hidden="true">📋</p>
+              <p className="mt-1 font-semibold text-green-800">
+                Digital Records
+              </p>
+              <p className="text-sm text-gray-600">
+                Reports in one place
+              </p>
             </div>
 
           </div>
