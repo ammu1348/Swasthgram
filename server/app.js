@@ -40,6 +40,7 @@ const chatRoutes = require("./routes/chatRoutes");
 // Dashboard Route ✅
 const dashboardRoutes = require("./routes/dashboardRoutes");
 const adminRoutes = require("./routes/adminRoutes");
+const notificationRoutes = require("./routes/notificationRoutes");
 
 
 
@@ -157,6 +158,7 @@ app.use(
 );
 
 app.use("/api/admin", adminRoutes);
+app.use("/api/notifications", notificationRoutes);
 
 
 // ==========================

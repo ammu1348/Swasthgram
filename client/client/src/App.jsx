@@ -9,6 +9,7 @@ import Dashboard from "./pages/Dashboard";
 
 import Appointment from "./pages/Appointment";
 import MyAppointments from "./pages/MyAppointments";
+import Notifications from "./pages/Notifications";
 
 import Doctors from "./pages/Doctors";
 import DoctorProfile from "./pages/DoctorProfile";
@@ -146,6 +147,20 @@ function App() {
         element={
           <ProtectedRoute>
             <MyAppointments />
+          </ProtectedRoute>
+        }
+      />
+
+
+
+
+      {/* ================= NOTIFICATIONS ================= */}
+
+      <Route
+        path="/notifications"
+        element={
+          <ProtectedRoute>
+            <Notifications />
           </ProtectedRoute>
         }
       />

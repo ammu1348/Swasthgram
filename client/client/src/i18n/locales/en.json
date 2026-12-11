@@ -300,6 +300,8 @@
     "menuMyAppointmentsDesc": "View and manage your appointments.",
     "menuNearby": "Nearby Healthcare",
     "menuNearbyDesc": "Find nearby doctors, hospitals and medical stores.",
+    "menuNotifications": "Notifications",
+    "menuNotificationsDesc": "See appointment, prescription and application updates.",
     "menuProfile": "My Profile",
     "menuProfileDesc": "View and update your profile.",
     "menuTelemedicine": "Telemedicine",
@@ -328,6 +330,17 @@
     "unavailable": "Dashboard data is unavailable for this account.",
     "welcomeBack": "Welcome back 👋",
     "yourOverview": "Your Overview"
+  },
+  "notifications": {
+    "title": "Notifications",
+    "subtitle": "Your latest updates from Swasthgram.",
+    "loading": "Loading notifications...",
+    "loadFailed": "Could not load notifications.",
+    "markAllRead": "Mark all as read",
+    "noNotifications": "No notifications yet",
+    "noNotificationsDesc": "When something happens — an appointment, a prescription, or an application update — it will show up here.",
+    "new": "New",
+    "backToDashboard": "Back to Dashboard"
   },
   "emergency": {
     "addContact": "➕ Add Contact",

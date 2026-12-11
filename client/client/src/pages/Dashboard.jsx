@@ -210,6 +210,13 @@ function Dashboard() {
       color: "bg-indigo-50",
     },
     {
+      title: t("dashboard.menuNotifications"),
+      description: t("dashboard.menuNotificationsDesc"),
+      icon: "🔔",
+      path: "/notifications",
+      color: "bg-amber-50",
+    },
+    {
       title: t("dashboard.menuAiAssistant"),
       description: t("dashboard.menuAiAssistantDesc"),
       icon: "🤖",

@@ -3,6 +3,7 @@ const Appointment = require("../models/Appointment");
 const Doctor = require("../models/Doctor");
 const DoctorApplication = require("../models/DoctorApplication");
 const DoctorSchedule = require("../models/DoctorSchedule");
+const { createNotification } = require("./notificationController");
 const {
   TIME_PATTERN,
   appointmentQuery,
@@ -23,6 +24,32 @@ function ensureActiveSlotIndex() {
     });
   }
   return activeSlotIndexPromise;
+}
+
+// Best-effort: notify the patient and the doctor about an appointment
+// change. Never throws, so a notification failure cannot break booking.
+async function notifyAppointmentUpdate(appointment, type, title, body) {
+  try {
+    await createNotification({
+      user: appointment.patient,
+      type,
+      title,
+      body,
+      refId: appointment._id,
+    });
+    const doctor = await Doctor.findById(appointment.doctor);
+    if (doctor?.userId) {
+      await createNotification({
+        user: doctor.userId,
+        type,
+        title,
+        body,
+        refId: appointment._id,
+      });
+    }
+  } catch (error) {
+    console.error("Notify Appointment Update Error:", error);
+  }
 }
 
 function appointmentResponse(appointment) {
@@ -131,6 +158,21 @@ const bookAppointment = async (req, res) => {
       time: selectedSlot,
       status: "Pending",
       activeSlotKey: `${doctor._id}:${date}:${selectedSlot}`,
+    });
+
+    void createNotification({
+      user: req.user.id,
+      type: "appointment_booked",
+      title: "Appointment booked",
+      body: `Your appointment with Dr. ${doctor.name} is booked for ${date} at ${selectedSlot}.`,
+      refId: appointment._id,
+    });
+    void createNotification({
+      user: doctor.userId,
+      type: "appointment_booked",
+      title: "New appointment booked",
+      body: `A new appointment was booked with you for ${date} at ${selectedSlot}.`,
+      refId: appointment._id,
     });
 
     return res.status(201).json({
@@ -257,6 +299,13 @@ const cancelAppointment = async (req, res) => {
         message: "Appointment not found.",
       });
     }
+
+    void notifyAppointmentUpdate(
+      appointment,
+      "appointment_cancelled",
+      "Appointment cancelled",
+      `The appointment on ${appointment.date} at ${appointment.time} was cancelled.`
+    );
 
     return res.status(200).json({
       success: true,
@@ -386,6 +435,13 @@ const rescheduleAppointment = async (req, res) => {
         message: "Appointment changed before it could be rescheduled.",
       });
     }
+
+    void notifyAppointmentUpdate(
+      appointment,
+      "appointment_rescheduled",
+      "Appointment rescheduled",
+      `The appointment was moved to ${date} at ${slot}.`
+    );
 
     return res.status(200).json({
       success: true,

@@ -300,6 +300,8 @@
     "menuMyAppointmentsDesc": "अपने अपॉइंटमेंट देखें और संभालें।",
     "menuNearby": "आस-पास की स्वास्थ्य सेवाएँ",
     "menuNearbyDesc": "आस-पास के डॉक्टर, अस्पताल और मेडिकल स्टोर खोजें।",
+    "menuNotifications": "सूचनाएं",
+    "menuNotificationsDesc": "अपॉइंटमेंट, पर्चे और आवेदन की जानकारी देखें।",
     "menuProfile": "मेरी प्रोफ़ाइल",
     "menuProfileDesc": "अपनी प्रोफ़ाइल देखें और अपडेट करें।",
     "menuTelemedicine": "टेलीमेडिसिन",
@@ -328,6 +330,17 @@
     "unavailable": "इस खाते की जानकारी अभी नहीं दिख रही है।",
     "welcomeBack": "फिर से स्वागत है 👋",
     "yourOverview": "आपका विवरण"
+  },
+  "notifications": {
+    "title": "सूचनाएं",
+    "subtitle": "Swasthgram से आपकी ताज़ा जानकारी।",
+    "loading": "सूचनाएं लोड हो रही हैं...",
+    "loadFailed": "सूचनाएं लोड नहीं हो पाईं।",
+    "markAllRead": "सभी को पढ़ा हुआ करें",
+    "noNotifications": "अभी कोई सूचना नहीं है",
+    "noNotificationsDesc": "जब कुछ होगा — अपॉइंटमेंट, दवा का पर्चा, या आवेदन की जानकारी — तो वह यहाँ दिखेगा।",
+    "new": "नया",
+    "backToDashboard": "डैशबोर्ड पर वापस जाएं"
   },
   "emergency": {
     "addContact": "➕ संपर्क जोड़ें",

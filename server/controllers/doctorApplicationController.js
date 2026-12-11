@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 const User = require("../models/User");
 const Doctor = require("../models/Doctor");
 const DoctorApplication = require("../models/DoctorApplication");
+const { createNotification } = require("./notificationController");
 
 function createControllerError(statusCode, message) {
   const error = new Error(message);
@@ -181,7 +182,7 @@ const approveDoctorApplication = async (req, res) => {
         throw createControllerError(
           409,
           "The applicant account is no longer a patient."
-        );
+      );
       }
 
       const existingDoctor = await Doctor.findOne({
@@ -229,6 +230,14 @@ const approveDoctorApplication = async (req, res) => {
 
       applicationResult = application;
       doctorResult = doctor;
+    });
+
+    void createNotification({
+      user: applicationResult.userId,
+      type: "application_status",
+      title: "Doctor application approved",
+      body: "Your doctor application has been approved. You are now a verified doctor on Swasthgram.",
+      refId: applicationResult._id,
     });
 
     return res.status(200).json({
@@ -283,6 +292,14 @@ const rejectDoctorApplication = async (req, res) => {
         "Only pending applications can be rejected."
       );
     }
+
+    void createNotification({
+      user: application.userId,
+      type: "application_status",
+      title: "Doctor application rejected",
+      body: "Your doctor application was not approved. You can review the requirements and apply again.",
+      refId: application._id,
+    });
 
     return res.status(200).json({
       success: true,

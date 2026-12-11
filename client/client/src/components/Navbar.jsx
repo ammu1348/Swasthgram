@@ -1,11 +1,42 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import axios from "axios";
+import { API_BASE_URL } from "./firebaseAuth";
 import LanguageSwitcher from "./LanguageSwitcher";
 
 function Navbar() {
   const { t } = useTranslation();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [isLoggedIn] = useState(() => Boolean(localStorage.getItem("token")));
+
+  useEffect(() => {
+    if (!isLoggedIn) {
+      return;
+    }
+
+    let cancelled = false;
+    const token = localStorage.getItem("token");
+
+    axios
+      .get(`${API_BASE_URL}/api/notifications?limit=1`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      .then((res) => {
+        if (!cancelled) {
+          setUnreadCount(res.data?.unreadCount || 0);
+        }
+      })
+      .catch(() => {
+        // The bell stays without a count; a failed count never
+        // blocks the navigation bar.
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isLoggedIn]);
 
   const navLinks = [
     { href: "#home", label: t("nav.home") },
@@ -39,6 +70,23 @@ function Navbar() {
 
         {/* Right Side — desktop */}
         <div className="hidden md:flex items-center gap-4">
+
+          {isLoggedIn && (
+            <Link
+              to="/notifications"
+              aria-label={t("notifications.title")}
+              className="relative flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-white hover:bg-white/10"
+            >
+              <span aria-hidden="true" className="text-2xl leading-none">
+                🔔
+              </span>
+              {unreadCount > 0 && (
+                <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-xs font-bold text-white">
+                  {unreadCount > 99 ? "99+" : unreadCount}
+                </span>
+              )}
+            </Link>
+          )}
 
           <LanguageSwitcher />
 
@@ -83,6 +131,22 @@ function Navbar() {
                 </a>
               </li>
             ))}
+            {isLoggedIn && (
+              <li>
+                <Link
+                  to="/notifications"
+                  onClick={() => setMenuOpen(false)}
+                  className="flex min-h-[44px] items-center justify-between rounded-lg px-3 py-3 hover:bg-white/10"
+                >
+                  <span>🔔 {t("notifications.title")}</span>
+                  {unreadCount > 0 && (
+                    <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-xs font-bold text-white">
+                      {unreadCount > 99 ? "99+" : unreadCount}
+                    </span>
+                  )}
+                </Link>
+              </li>
+            )}
           </ul>
 
           <div className="mt-3 flex justify-start px-1">
