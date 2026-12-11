@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import axios from "axios";
 import { API_BASE_URL } from "../components/firebaseAuth";
 import { formatDoctorName } from "../utils/doctorName";
+import { usePolling } from "../hooks/usePolling";
 
 let razorpayCheckoutPromise = null;
 
@@ -94,6 +95,7 @@ function MyAppointments() {
   const [availableSlots, setAvailableSlots] = useState([]);
   const [selectedSlot, setSelectedSlot] = useState("");
   const slotRequestId = useRef(0);
+  const actionInFlightRef = useRef(false);
   const appointmentsEndpoint =
     user.role === "doctor"
       ? "doctor"
@@ -113,7 +115,8 @@ function MyAppointments() {
     return status;
   };
 
-  const fetchAppointments = useCallback(async () => {
+  const fetchAppointments = useCallback(async (options = {}) => {
+    const silent = options.silent === true;
     try {
       const token = localStorage.getItem("token");
       const response = await axios.get(
@@ -127,9 +130,13 @@ function MyAppointments() {
       setAppointments(response.data.appointments);
     } catch (error) {
       console.error(error);
-      alert(
-        error.response?.data?.message || t("myAppointments.loadFailed")
-      );
+      // Silent (polling) refreshes never interrupt the user with
+      // an alert; the cards keep showing the last good data.
+      if (!silent) {
+        alert(
+          error.response?.data?.message || t("myAppointments.loadFailed")
+        );
+      }
     } finally {
       setLoading(false);
     }
@@ -138,6 +145,21 @@ function MyAppointments() {
   useEffect(() => {
     void Promise.resolve().then(fetchAppointments);
   }, [fetchAppointments]);
+
+  // Real-time polling: silently refresh appointments every
+  // 30 seconds so status/payment changes (doctor confirms,
+  // webhook marks paid) appear without a manual refresh.
+  // Skipped while the payment checkout is open, the reschedule
+  // form is open, or a cancel/reschedule request is in flight,
+  // so the list never changes under the user's fingers.
+  const pollAppointments = useCallback(async () => {
+    if (payingId || reschedulingId || actionInFlightRef.current) {
+      return;
+    }
+    await fetchAppointments({ silent: true });
+  }, [fetchAppointments, payingId, reschedulingId]);
+
+  usePolling(pollAppointments, 30000);
 
   const handlePayAppointment = async (appointment) => {
     const token = localStorage.getItem("token");
@@ -216,6 +238,7 @@ function MyAppointments() {
       return;
     }
 
+    actionInFlightRef.current = true;
     try {
       const token = localStorage.getItem("token");
       const response = await axios.patch(
@@ -234,6 +257,8 @@ function MyAppointments() {
       alert(
         error.response?.data?.message || t("myAppointments.cancelFailed")
       );
+    } finally {
+      actionInFlightRef.current = false;
     }
   };
 
@@ -276,6 +301,7 @@ function MyAppointments() {
       return;
     }
 
+    actionInFlightRef.current = true;
     try {
       const token = localStorage.getItem("token");
       const response = await axios.patch(
@@ -295,6 +321,8 @@ function MyAppointments() {
       alert(
         error.response?.data?.message || t("myAppointments.rescheduleFailed")
       );
+    } finally {
+      actionInFlightRef.current = false;
     }
   };
 
@@ -326,7 +354,7 @@ function MyAppointments() {
   if (appointments.length === 0) {
     return (
       <div className="page">
-        <h1 className="page-title text-center">{pageTitle}</h1>
+        <h1 className="page-title text-center"><span title="Live updates on" aria-label="Live updates on" className="mr-2 inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-green-500 align-middle" />{pageTitle}</h1>
         <div className="empty-state mx-auto mt-8 max-w-xl">
           <div aria-hidden="true" className="text-6xl">
             📅
@@ -353,6 +381,7 @@ function MyAppointments() {
     <div className="page">
       <h1 className="page-title text-center">{pageTitle}</h1>
       <p className="page-subtitle text-center">
+        <span title="Live updates on" aria-label="Live updates on" className="mr-2 inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-green-500 align-middle" />
         {t("myAppointments.subtitle")}
       </p>
 

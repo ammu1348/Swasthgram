@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import axios from "axios";
 import { API_BASE_URL } from "../components/firebaseAuth";
+import { usePolling } from "../hooks/usePolling";
 
 function formatNotificationDate(value) {
   if (!value) {
@@ -66,6 +67,29 @@ function Notifications() {
     void Promise.resolve().then(loadNotifications);
   }, [loadNotifications]);
 
+  // Real-time polling: silently refetch the list every 30 seconds
+  // so new notifications appear without a refresh. Unlike opening
+  // the page, polling does NOT mark anything as read and does not
+  // show the loading state, so new items keep their "New" badge
+  // until the user reads them.
+  const pollNotifications = useCallback(async () => {
+    const token = localStorage.getItem("token");
+    if (!token) {
+      return;
+    }
+    try {
+      const res = await axios.get(`${API_BASE_URL}/api/notifications`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      setNotifications(res.data?.notifications || []);
+      setError("");
+    } catch {
+      // Keep showing the last good list; next tick retries.
+    }
+  }, []);
+
+  usePolling(pollNotifications, 30000);
+
   const handleMarkAllRead = async () => {
     const token = localStorage.getItem("token");
     try {
@@ -94,6 +118,7 @@ function Notifications() {
               {t("notifications.title")}
             </h1>
             <p className="mt-2 text-base text-gray-600">
+              <span title="Live updates on" aria-label="Live updates on" className="mr-2 inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-green-500 align-middle" />
               {t("notifications.subtitle")}
             </p>
           </div>

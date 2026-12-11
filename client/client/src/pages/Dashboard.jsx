@@ -8,6 +8,7 @@ import {
   logoutFromFirebase,
 } from "../components/firebaseAuth";
 import { formatDoctorName } from "../utils/doctorName";
+import { usePolling } from "../hooks/usePolling";
 
 function formatActivityDate(value) {
   if (!value) {
@@ -39,13 +40,18 @@ function Dashboard() {
   const [error, setError] = useState("");
   const [activityError, setActivityError] = useState("");
 
-  const loadDashboard = useCallback(async () => {
+  const loadDashboard = useCallback(async (options = {}) => {
+    const silent = options.silent === true;
     const token = localStorage.getItem("token");
     const headers = { Authorization: `Bearer ${token}` };
-    setLoading(true);
-    setActivityLoading(true);
-    setError("");
-    setActivityError("");
+    // Silent (polling) refreshes keep the current cards visible:
+    // no loading flash and no error banner over good data.
+    if (!silent) {
+      setLoading(true);
+      setActivityLoading(true);
+      setError("");
+      setActivityError("");
+    }
 
     const [statsResult, activityResult] = await Promise.allSettled([
       axios.get(`${API_BASE_URL}/api/dashboard/stats`, { headers }),
@@ -54,31 +60,48 @@ function Dashboard() {
 
     if (statsResult.status === "fulfilled") {
       setDashboard(statsResult.value.data);
+      setError("");
     } else {
       console.error("Dashboard Stats Error:", statsResult.reason);
-      setError(
-        statsResult.reason.response?.data?.message ||
-          t("dashboard.loadFailed")
-      );
+      if (!silent) {
+        setError(
+          statsResult.reason.response?.data?.message ||
+            t("dashboard.loadFailed")
+        );
+      }
     }
 
     if (activityResult.status === "fulfilled") {
       setActivity(activityResult.value.data.activity || []);
+      setActivityError("");
     } else {
       console.error("Dashboard Activity Error:", activityResult.reason);
-      setActivityError(
-        activityResult.reason.response?.data?.message ||
-          t("dashboard.loadActivityFailed")
-      );
+      if (!silent) {
+        setActivityError(
+          activityResult.reason.response?.data?.message ||
+            t("dashboard.loadActivityFailed")
+        );
+      }
     }
 
-    setLoading(false);
-    setActivityLoading(false);
+    if (!silent) {
+      setLoading(false);
+      setActivityLoading(false);
+    }
   }, [t]);
 
   useEffect(() => {
     void Promise.resolve().then(loadDashboard);
   }, [loadDashboard]);
+
+  // Real-time polling: silently refresh stats/activity every
+  // 60 seconds (2 requests per poll = 30 requests / 15 min,
+  // well under the backend rate limit).
+  const pollDashboard = useCallback(async () => {
+    await loadDashboard({ silent: true });
+  }, [loadDashboard]);
+
+  usePolling(pollDashboard, 60000);
 
   // Logout
   const handleLogout = async () => {
@@ -359,6 +382,7 @@ function Dashboard() {
           </h2>
 
           <p className="mt-2 text-base text-gray-600">
+            <span title="Live updates on" aria-label="Live updates on" className="mr-2 inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-green-500 align-middle" />
             {t("dashboard.manageTagline")}
           </p>
 

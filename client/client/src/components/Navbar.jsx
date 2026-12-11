@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import axios from "axios";
 import { API_BASE_URL } from "./firebaseAuth";
 import LanguageSwitcher from "./LanguageSwitcher";
+import { usePolling } from "../hooks/usePolling";
 
 // A stored token only counts as "logged in" while it is still valid.
 // An expired token left in localStorage used to keep the notification
@@ -29,32 +30,32 @@ function Navbar() {
   const [unreadCount, setUnreadCount] = useState(0);
   const [isLoggedIn] = useState(hasValidSession);
 
-  useEffect(() => {
-    if (!isLoggedIn) {
+  const fetchUnreadCount = useCallback(async () => {
+    const token = localStorage.getItem("token");
+    if (!token) {
       return;
     }
+    try {
+      const res = await axios.get(
+        `${API_BASE_URL}/api/notifications?limit=1`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      setUnreadCount(res.data?.unreadCount || 0);
+    } catch {
+      // The bell keeps its last count; a failed count never
+      // blocks the navigation bar.
+    }
+  }, []);
 
-    let cancelled = false;
-    const token = localStorage.getItem("token");
+  useEffect(() => {
+    if (isLoggedIn) {
+      void fetchUnreadCount();
+    }
+  }, [isLoggedIn, fetchUnreadCount]);
 
-    axios
-      .get(`${API_BASE_URL}/api/notifications?limit=1`, {
-        headers: { Authorization: `Bearer ${token}` },
-      })
-      .then((res) => {
-        if (!cancelled) {
-          setUnreadCount(res.data?.unreadCount || 0);
-        }
-      })
-      .catch(() => {
-        // The bell stays without a count; a failed count never
-        // blocks the navigation bar.
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [isLoggedIn]);
+  // Real-time polling: refresh the bell badge every 30 seconds
+  // while logged in (pauses automatically in a hidden tab).
+  usePolling(fetchUnreadCount, 30000, { enabled: isLoggedIn });
 
   const navLinks = [
     { href: "#home", label: t("nav.home") },
