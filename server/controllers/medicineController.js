@@ -7,6 +7,7 @@ const {
   findAbdmAuthorizedHealthRecord,
 } = require("../utils/doctorPatientAuthorization");
 const { createNotification } = require("./notificationController");
+const { formatDoctorName } = require("../utils/doctorName");
 
 const medicineFields = [
   "medicineName",
@@ -182,12 +183,11 @@ const createPrescription = async (req, res) => {
       ...prescriptionFields(body),
       status: "active",
     });
-
     void createNotification({
       user: body.patientId,
       type: "prescription",
       title: "New prescription",
-      body: `Dr. ${doctor.name} issued a prescription for ${medicine.medicineName}.`,
+      body: `${formatDoctorName(doctor.name)} issued a prescription for ${medicine.medicineName}.`,
       refId: medicine._id,
     });
 

@@ -203,7 +203,11 @@
     "time": "Time (IST)",
     "titleAdmin": "📋 Manage Appointments",
     "titleDoctor": "📋 Doctor Appointments",
-    "titleMy": "📋 My Appointments"
+    "titleMy": "📋 My Appointments",
+    "subtitle": "Your booked visits, payment and receipt — all in one place.",
+    "noAppointmentsDesc": "You have not booked any appointment yet. Find a doctor and book your first visit.",
+    "ist": "IST",
+    "completed": "Completed"
   },
   "nav": {
     "about": "About",
@@ -300,8 +304,6 @@
     "menuMyAppointmentsDesc": "View and manage your appointments.",
     "menuNearby": "Nearby Healthcare",
     "menuNearbyDesc": "Find nearby doctors, hospitals and medical stores.",
-    "menuNotifications": "Notifications",
-    "menuNotificationsDesc": "See appointment, prescription and application updates.",
     "menuProfile": "My Profile",
     "menuProfileDesc": "View and update your profile.",
     "menuTelemedicine": "Telemedicine",
@@ -329,18 +331,9 @@
     "statVerifiedDoctors": "Verified Doctors",
     "unavailable": "Dashboard data is unavailable for this account.",
     "welcomeBack": "Welcome back 👋",
-    "yourOverview": "Your Overview"
-  },
-  "notifications": {
-    "title": "Notifications",
-    "subtitle": "Your latest updates from Swasthgram.",
-    "loading": "Loading notifications...",
-    "loadFailed": "Could not load notifications.",
-    "markAllRead": "Mark all as read",
-    "noNotifications": "No notifications yet",
-    "noNotificationsDesc": "When something happens — an appointment, a prescription, or an application update — it will show up here.",
-    "new": "New",
-    "backToDashboard": "Back to Dashboard"
+    "yourOverview": "Your Overview",
+    "menuNotifications": "Notifications",
+    "menuNotificationsDesc": "See appointment, prescription and application updates."
   },
   "emergency": {
     "addContact": "➕ Add Contact",
@@ -446,5 +439,16 @@
     "status": "Status:",
     "time": "Time:",
     "title": "📹 Telemedicine Consultation"
+  },
+  "notifications": {
+    "title": "Notifications",
+    "subtitle": "Your latest updates from Swasthgram.",
+    "loading": "Loading notifications...",
+    "loadFailed": "Could not load notifications.",
+    "markAllRead": "Mark all as read",
+    "noNotifications": "No notifications yet",
+    "noNotificationsDesc": "When something happens — an appointment, a prescription, or an application update — it will show up here.",
+    "new": "New",
+    "backToDashboard": "Back to Dashboard"
   }
 }

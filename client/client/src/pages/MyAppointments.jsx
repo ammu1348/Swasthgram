@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import axios from "axios";
 import { API_BASE_URL } from "../components/firebaseAuth";
+import { formatDoctorName } from "../utils/doctorName";
 
 let razorpayCheckoutPromise = null;
 
@@ -69,7 +70,16 @@ function getStatusBadgeClass(status) {
   if (status === "Confirmed") return "badge-green";
   if (status === "Cancelled") return "badge-red";
   if (status === "Pending") return "badge-amber";
+  if (status === "Completed") return "badge-blue";
   return "badge-gray";
+}
+
+function getStatusIcon(status) {
+  if (status === "Confirmed") return "✅";
+  if (status === "Cancelled") return "✕";
+  if (status === "Pending") return "⏳";
+  if (status === "Completed") return "✔";
+  return "•";
 }
 
 function MyAppointments() {
@@ -99,6 +109,7 @@ function MyAppointments() {
     if (status === "Confirmed") return t("myAppointments.confirmed");
     if (status === "Cancelled") return t("myAppointments.cancelled");
     if (status === "Pending") return t("myAppointments.pending");
+    if (status === "Completed") return t("myAppointments.completed");
     return status;
   };
 
@@ -290,26 +301,48 @@ function MyAppointments() {
   if (loading) {
     return (
       <div className="page">
-        <div className="loading-state">
-          {t("myAppointments.loading")}
+        <div
+          className="loading-state flex-col gap-4"
+          role="status"
+          aria-live="polite"
+        >
+          <span
+            aria-hidden="true"
+            className="h-10 w-10 animate-spin rounded-full border-4 border-green-200 border-t-green-700"
+          />
+          <span>{t("myAppointments.loading")}</span>
         </div>
       </div>
     );
   }
 
+  const pageTitle =
+    user.role === "doctor"
+      ? t("myAppointments.titleDoctor")
+      : user.role === "admin"
+        ? t("myAppointments.titleAdmin")
+        : t("myAppointments.titleMy");
+
   if (appointments.length === 0) {
     return (
       <div className="page">
-        <div className="empty-state">
-          <h2 className="empty-state-title">
+        <h1 className="page-title text-center">{pageTitle}</h1>
+        <div className="empty-state mx-auto mt-8 max-w-xl">
+          <div aria-hidden="true" className="text-6xl">
+            📅
+          </div>
+          <h2 className="empty-state-title mt-4">
             {t("myAppointments.noAppointments")}
           </h2>
+          <p className="empty-state-text">
+            {t("myAppointments.noAppointmentsDesc")}
+          </p>
           <button
             type="button"
             onClick={() => navigate("/doctors")}
             className="btn btn-primary mt-6"
           >
-            📅 {t("appointment.viewDoctors")}
+            🩺 {t("appointment.viewDoctors")}
           </button>
         </div>
       </div>
@@ -318,194 +351,215 @@ function MyAppointments() {
 
   return (
     <div className="page">
-      <h1 className="page-title text-center">
-        {user.role === "doctor"
-          ? t("myAppointments.titleDoctor")
-          : user.role === "admin"
-            ? t("myAppointments.titleAdmin")
-            : t("myAppointments.titleMy")}
-      </h1>
+      <h1 className="page-title text-center">{pageTitle}</h1>
+      <p className="page-subtitle text-center">
+        {t("myAppointments.subtitle")}
+      </p>
 
-      <div className="table-wrap mt-8">
-        <table className="table-base">
-          <thead>
-            <tr>
-              {user.role === "admin" && <th>{t("myAppointments.patient")}</th>}
-              <th>{t("myAppointments.hospital")}</th>
-              <th>{t("myAppointments.doctor")}</th>
-              <th>{t("myAppointments.date")}</th>
-              <th>{t("myAppointments.time")}</th>
-              <th>{t("myAppointments.status")}</th>
-              <th>{t("myAppointments.action")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {appointments.map((appointment) => (
-              <tr key={appointment._id}>
-                {user.role === "admin" && (
-                  <td>{appointment.patient?.name}</td>
+      <div className="mx-auto mt-8 grid max-w-3xl grid-cols-1 gap-4 sm:gap-5">
+        {appointments.map((appointment) => (
+          <article
+            key={appointment._id}
+            className="card card-hover"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <span
+                  aria-hidden="true"
+                  className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-green-50 text-2xl"
+                >
+                  👨‍⚕️
+                </span>
+                <div>
+                  <h2 className="text-lg font-bold text-gray-900">
+                    {formatDoctorName(appointment.doctor?.name)}
+                  </h2>
+                  {appointment.doctor?.specialization && (
+                    <p className="text-sm text-gray-600">
+                      {appointment.doctor.specialization}
+                    </p>
+                  )}
+                  {user.role === "admin" && appointment.patient?.name && (
+                    <p className="text-sm text-gray-600">
+                      👤 {t("myAppointments.patient")}:{" "}
+                      {appointment.patient.name}
+                    </p>
+                  )}
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className={`badge ${getStatusBadgeClass(appointment.status)}`}
+                >
+                  {getStatusIcon(appointment.status)}{" "}
+                  {getStatusLabel(appointment.status)}
+                </span>
+                {appointment.paymentStatus === "paid" && (
+                  <span className="badge badge-green">
+                    {t("payment.paid")}
+                  </span>
                 )}
-                <td>{appointment.hospital}</td>
-                <td>{appointment.doctor?.name}</td>
-                <td>
-                  {formatAppointmentDate(appointment.date)}
-                </td>
-                <td>{appointment.time}</td>
-                <td>
-                  <div className="flex flex-col items-start gap-2">
-                    <span
-                      className={`badge ${getStatusBadgeClass(appointment.status)}`}
-                    >
-                      {getStatusLabel(appointment.status)}
+                {appointment.paymentStatus === "failed" &&
+                  appointment.status !== "Cancelled" && (
+                    <span className="badge badge-red">
+                      {t("payment.paymentFailed")}
                     </span>
-                    {appointment.paymentStatus === "paid" && (
-                      <>
-                        <span className="badge badge-green">
-                          {t("payment.paid")}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            navigate(`/receipt/${appointment._id}`)
-                          }
-                          className="btn btn-secondary btn-sm"
-                        >
-                          🧾 {t("payment.viewReceipt")}
-                        </button>
-                      </>
-                    )}
-                    {appointment.paymentStatus === "failed" &&
-                      appointment.status !== "Cancelled" && (
-                        <span className="badge badge-red">
-                          {t("payment.paymentFailed")}
-                        </span>
-                      )}
-                  </div>
-                </td>
-                <td>
-                  {user.role === "doctor" ? (
-                    appointment.status === "Confirmed" &&
-                    appointment.patient?._id ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const params = new URLSearchParams({
-                            patientId: appointment.patient._id,
-                            appointmentId: appointment._id,
-                          });
-                          navigate(`/prescriptions/new?${params.toString()}`);
-                        }}
-                        className="btn btn-primary btn-sm"
-                      >
-                        📝 {t("myAppointments.issuePrescription")}
-                      </button>
-                    ) : (
-                      <span className="text-gray-600">—</span>
-                    )
-                  ) : !canCancelAppointments ? (
-                    <span className="text-gray-600">—</span>
-                  ) : appointment.status === "Cancelled" ? (
+                  )}
+              </div>
+            </div>
+
+            <dl className="mt-4 grid grid-cols-1 gap-2 text-base text-gray-700 sm:grid-cols-3">
+              <div className="flex items-center gap-2">
+                <span aria-hidden="true">🏥</span>
+                <dd>{appointment.hospital}</dd>
+              </div>
+              <div className="flex items-center gap-2">
+                <span aria-hidden="true">📅</span>
+                <dd>{formatAppointmentDate(appointment.date)}</dd>
+              </div>
+              <div className="flex items-center gap-2">
+                <span aria-hidden="true">🕐</span>
+                <dd>
+                  {appointment.time} {t("myAppointments.ist")}
+                </dd>
+              </div>
+            </dl>
+
+            <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-gray-100 pt-4">
+              {user.role === "patient" &&
+                appointment.status === "Pending" &&
+                appointment.paymentStatus !== "paid" && (
+                  <button
+                    type="button"
+                    onClick={() => void handlePayAppointment(appointment)}
+                    disabled={payingId === appointment._id}
+                    className="btn btn-primary"
+                  >
+                    💳{" "}
+                    {payingId === appointment._id
+                      ? t("payment.processing")
+                      : appointment.doctor?.fee
+                        ? t("payment.pay", { fee: appointment.doctor.fee })
+                        : t("payment.payNow")}
+                  </button>
+                )}
+              {appointment.paymentStatus === "paid" && (
+                <button
+                  type="button"
+                  onClick={() => navigate(`/receipt/${appointment._id}`)}
+                  className="btn btn-secondary"
+                >
+                  🧾 {t("payment.viewReceipt")}
+                </button>
+              )}
+              {user.role === "doctor" ? (
+                appointment.status === "Confirmed" &&
+                appointment.patient?._id ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const params = new URLSearchParams({
+                        patientId: appointment.patient._id,
+                        appointmentId: appointment._id,
+                      });
+                      navigate(`/prescriptions/new?${params.toString()}`);
+                    }}
+                    className="btn btn-primary"
+                  >
+                    📝 {t("myAppointments.issuePrescription")}
+                  </button>
+                ) : null
+              ) : !canCancelAppointments ? null : appointment.status ===
+                "Cancelled" ? (
+                <button type="button" disabled className="btn btn-secondary">
+                  {t("myAppointments.cancelled")}
+                </button>
+              ) : (
+                <>
+                  {canRescheduleAppointments && (
                     <button
                       type="button"
-                      disabled
-                      className="btn btn-sm"
+                      onClick={() => openRescheduleForm(appointment)}
+                      className="btn btn-secondary"
                     >
-                      {t("myAppointments.cancelled")}
+                      🔄 {t("myAppointments.reschedule")}
                     </button>
-                  ) : (
-                    <div className="flex flex-col items-start gap-2">
-                      {user.role === "patient" &&
-                        appointment.status === "Pending" &&
-                        appointment.paymentStatus !== "paid" && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void handlePayAppointment(appointment)
-                            }
-                            disabled={payingId === appointment._id}
-                            className="btn btn-primary btn-sm"
-                          >
-                            💳{" "}
-                            {payingId === appointment._id
-                              ? t("payment.processing")
-                              : appointment.doctor?.fee
-                                ? t("payment.pay", {
-                                    fee: appointment.doctor.fee,
-                                  })
-                                : t("payment.payNow")}
-                          </button>
-                        )}
-                      {canRescheduleAppointments && (
-                        <button
-                          type="button"
-                          onClick={() => openRescheduleForm(appointment)}
-                          className="btn btn-secondary btn-sm"
-                        >
-                          🔄 {t("myAppointments.reschedule")}
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => handleCancelAppointment(appointment._id)}
-                        className="btn btn-danger-outline btn-sm"
-                      >
-                        ✕ {t("common.cancel")}
-                      </button>
-                      {reschedulingId === appointment._id && (
-                        <div className="flex min-w-56 flex-col gap-2">
-                          <input
-                            type="date"
-                            min={getTodayInKolkata()}
-                            value={rescheduleDate}
-                            onChange={(event) =>
-                              void handleRescheduleDateChange(
-                                appointment,
-                                event.target.value
-                              )
-                            }
-                            className="input"
-                            aria-label={t("myAppointments.newDate")}
-                          />
-                          <select
-                            value={selectedSlot}
-                            onChange={(event) =>
-                              setSelectedSlot(event.target.value)
-                            }
-                            disabled={availableSlots.length === 0}
-                            className="input"
-                            aria-label={t("myAppointments.newTime")}
-                          >
-                            <option value="">{t("myAppointments.selectSlot")}</option>
-                            {availableSlots.map((slot) => (
-                              <option key={slot} value={slot}>
-                                {slot} IST
-                              </option>
-                            ))}
-                          </select>
-                          {rescheduleDate && availableSlots.length === 0 && (
-                            <span className="hint-text">
-                              {t("appointment.noSlots")}
-                            </span>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void handleRescheduleAppointment(appointment._id)
-                            }
-                            disabled={!rescheduleDate || !selectedSlot}
-                            className="btn btn-primary btn-sm"
-                          >
-                            ✅ {t("myAppointments.confirmNewTime")}
-                          </button>
-                        </div>
-                      )}
-                    </div>
                   )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+                  <button
+                    type="button"
+                    onClick={() => handleCancelAppointment(appointment._id)}
+                    className="btn btn-danger-outline"
+                  >
+                    ✕ {t("common.cancel")}
+                  </button>
+                </>
+              )}
+            </div>
+
+            {reschedulingId === appointment._id && (
+              <div className="mt-4 flex flex-col gap-2 rounded-xl bg-green-50 p-4 sm:flex-row sm:items-end">
+                <div className="flex-1">
+                  <label
+                    className="field-label"
+                    htmlFor={`reschedule-date-${appointment._id}`}
+                  >
+                    {t("myAppointments.newDate")}
+                  </label>
+                  <input
+                    id={`reschedule-date-${appointment._id}`}
+                    type="date"
+                    min={getTodayInKolkata()}
+                    value={rescheduleDate}
+                    onChange={(event) =>
+                      void handleRescheduleDateChange(
+                        appointment,
+                        event.target.value
+                      )
+                    }
+                    className="input"
+                  />
+                </div>
+                <div className="flex-1">
+                  <label
+                    className="field-label"
+                    htmlFor={`reschedule-slot-${appointment._id}`}
+                  >
+                    {t("myAppointments.newTime")}
+                  </label>
+                  <select
+                    id={`reschedule-slot-${appointment._id}`}
+                    value={selectedSlot}
+                    onChange={(event) => setSelectedSlot(event.target.value)}
+                    disabled={availableSlots.length === 0}
+                    className="input"
+                  >
+                    <option value="">{t("myAppointments.selectSlot")}</option>
+                    {availableSlots.map((slot) => (
+                      <option key={slot} value={slot}>
+                        {slot} IST
+                      </option>
+                    ))}
+                  </select>
+                  {rescheduleDate && availableSlots.length === 0 && (
+                    <span className="hint-text">
+                      {t("appointment.noSlots")}
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void handleRescheduleAppointment(appointment._id)
+                  }
+                  disabled={!rescheduleDate || !selectedSlot}
+                  className="btn btn-primary"
+                >
+                  ✅ {t("myAppointments.confirmNewTime")}
+                </button>
+              </div>
+            )}
+          </article>
+        ))}
       </div>
     </div>
   );

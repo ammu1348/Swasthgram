@@ -4,6 +4,7 @@ const Doctor = require("../models/Doctor");
 const DoctorApplication = require("../models/DoctorApplication");
 const DoctorSchedule = require("../models/DoctorSchedule");
 const { createNotification } = require("./notificationController");
+const { formatDoctorName } = require("../utils/doctorName");
 const {
   TIME_PATTERN,
   appointmentQuery,
@@ -164,7 +165,7 @@ const bookAppointment = async (req, res) => {
       user: req.user.id,
       type: "appointment_booked",
       title: "Appointment booked",
-      body: `Your appointment with Dr. ${doctor.name} is booked for ${date} at ${selectedSlot}.`,
+      body: `Your appointment with ${formatDoctorName(doctor.name)} is booked for ${date} at ${selectedSlot}.`,
       refId: appointment._id,
     });
     void createNotification({

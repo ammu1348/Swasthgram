@@ -5,11 +5,29 @@ import axios from "axios";
 import { API_BASE_URL } from "./firebaseAuth";
 import LanguageSwitcher from "./LanguageSwitcher";
 
+// A stored token only counts as "logged in" while it is still valid.
+// An expired token left in localStorage used to keep the notification
+// bell visible after the session had effectively ended.
+function hasValidSession() {
+  try {
+    const token = localStorage.getItem("token");
+    if (!token) {
+      return false;
+    }
+    const payload = JSON.parse(
+      atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))
+    );
+    return !payload.exp || payload.exp * 1000 > Date.now();
+  } catch {
+    return false;
+  }
+}
+
 function Navbar() {
   const { t } = useTranslation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
-  const [isLoggedIn] = useState(() => Boolean(localStorage.getItem("token")));
+  const [isLoggedIn] = useState(hasValidSession);
 
   useEffect(() => {
     if (!isLoggedIn) {
@@ -90,13 +108,21 @@ function Navbar() {
 
           <LanguageSwitcher />
 
-          <Link to="/register" className="btn bg-green-500 text-white hover:bg-green-600">
-            {t("common.register")}
-          </Link>
+          {isLoggedIn ? (
+            <Link to="/dashboard" className="btn bg-yellow-400 text-green-900 hover:bg-yellow-300">
+              {t("common.dashboard")}
+            </Link>
+          ) : (
+            <>
+              <Link to="/register" className="btn bg-green-500 text-white hover:bg-green-600">
+                {t("common.register")}
+              </Link>
 
-          <Link to="/login" className="btn bg-yellow-400 text-green-900 hover:bg-yellow-300">
-            {t("common.login")}
-          </Link>
+              <Link to="/login" className="btn bg-yellow-400 text-green-900 hover:bg-yellow-300">
+                {t("common.login")}
+              </Link>
+            </>
+          )}
 
         </div>
 
@@ -154,20 +180,32 @@ function Navbar() {
           </div>
 
           <div className="mt-4 flex flex-col gap-3">
-            <Link
-              to="/register"
-              onClick={() => setMenuOpen(false)}
-              className="btn btn-block bg-green-500 text-white hover:bg-green-600"
-            >
-              {t("common.register")}
-            </Link>
-            <Link
-              to="/login"
-              onClick={() => setMenuOpen(false)}
-              className="btn btn-block bg-yellow-400 text-green-900 hover:bg-yellow-300"
-            >
-              {t("common.login")}
-            </Link>
+            {isLoggedIn ? (
+              <Link
+                to="/dashboard"
+                onClick={() => setMenuOpen(false)}
+                className="btn btn-block bg-yellow-400 text-green-900 hover:bg-yellow-300"
+              >
+                {t("common.dashboard")}
+              </Link>
+            ) : (
+              <>
+                <Link
+                  to="/register"
+                  onClick={() => setMenuOpen(false)}
+                  className="btn btn-block bg-green-500 text-white hover:bg-green-600"
+                >
+                  {t("common.register")}
+                </Link>
+                <Link
+                  to="/login"
+                  onClick={() => setMenuOpen(false)}
+                  className="btn btn-block bg-yellow-400 text-green-900 hover:bg-yellow-300"
+                >
+                  {t("common.login")}
+                </Link>
+              </>
+            )}
           </div>
         </div>
       )}

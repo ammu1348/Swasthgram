@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import axios from "axios";
 import { API_BASE_URL } from "../components/firebaseAuth";
+import { formatDoctorName } from "../utils/doctorName";
 
 const PRINT_STYLES = `
   @media print {
@@ -151,8 +152,8 @@ function Receipt() {
   }
 
   const doctorValue = receipt.doctorSpecialization
-    ? `${receipt.doctorName} (${receipt.doctorSpecialization})`
-    : receipt.doctorName;
+    ? `${formatDoctorName(receipt.doctorName)} (${receipt.doctorSpecialization})`
+    : formatDoctorName(receipt.doctorName);
 
   return (
     <div className="page receipt-page">

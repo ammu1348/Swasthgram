@@ -7,6 +7,7 @@ import {
   clearAuthSession,
   logoutFromFirebase,
 } from "../components/firebaseAuth";
+import { formatDoctorName } from "../utils/doctorName";
 
 function formatActivityDate(value) {
   if (!value) {
@@ -408,7 +409,12 @@ function Dashboard() {
                 >
                   <div className="flex items-center justify-between gap-3">
                     <p className="text-sm font-medium text-gray-600">{item.title}</p>
-                    <span className="text-2xl" aria-hidden="true">{item.icon}</span>
+                    <span
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-green-50 text-2xl"
+                      aria-hidden="true"
+                    >
+                      {item.icon}
+                    </span>
                   </div>
                   <p className={`mt-4 text-3xl font-bold ${item.color}`}>
                     {item.value ?? "—"}
@@ -445,7 +451,9 @@ function Dashboard() {
                         <div>
                           <p className="text-base font-semibold text-gray-900">
                             {section.personLabel}:{" "}
-                            {appointment.doctorName || appointment.patientName}
+                            {appointment.doctorName
+                              ? formatDoctorName(appointment.doctorName)
+                              : appointment.patientName}
                           </p>
                           {appointment.specialization && (
                             <p className="text-sm text-gray-600">
@@ -455,7 +463,22 @@ function Dashboard() {
                         </div>
                         <div className="text-right text-sm text-gray-600">
                           <p>{appointment.date}</p>
-                          <p>{appointment.time} IST · {appointment.status}</p>
+                          <p>{appointment.time} IST</p>
+                          {appointment.status && (
+                            <span
+                              className={`badge mt-1 ${
+                                appointment.status === "Confirmed"
+                                  ? "badge-green"
+                                  : appointment.status === "Pending"
+                                    ? "badge-amber"
+                                    : appointment.status === "Cancelled"
+                                      ? "badge-red"
+                                      : "badge-blue"
+                              }`}
+                            >
+                              {appointment.status}
+                            </span>
+                          )}
                         </div>
                       </li>
                     ))}

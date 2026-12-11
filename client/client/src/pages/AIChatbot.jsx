@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import axios from "axios";
 import { API_BASE_URL } from "../config";
+import { formatDoctorName } from "../utils/doctorName";
 
 function AIChatbot() {
   const navigate = useNavigate();
@@ -288,7 +289,7 @@ function AIChatbot() {
                   className="card card-hover mb-3"
                 >
                   <h3 className="text-lg font-bold text-gray-900">
-                    Dr. {doctor.name}
+                    {formatDoctorName(doctor.name)}
                   </h3>
 
                   <p className="mt-2 text-base text-gray-700">🏥 {doctor.hospital}</p>
