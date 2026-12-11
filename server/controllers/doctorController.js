@@ -1,5 +1,10 @@
 const Doctor = require("../models/Doctor");
 const DoctorApplication = require("../models/DoctorApplication");
+const {
+  parseAvailableTime,
+  normalizeAvailableDays,
+  syncDoctorSchedule,
+} = require("../utils/doctorScheduleSync");
 
 const adminEditableFields = [
   "name",
@@ -38,6 +43,42 @@ function pickFields(source, fields) {
     }
   }
   return selected;
+}
+
+// The admin form collects availableDays/availableTime as display text,
+// but booking slots come from DoctorSchedule. Reject input that cannot
+// be turned into a schedule instead of silently creating a doctor who
+// can never be booked. Empty availableDays is allowed: it means the
+// doctor intentionally has no working days.
+function availabilityInputError(availableDays, availableTime) {
+  if (!Array.isArray(availableDays) || availableDays.length === 0) {
+    return null;
+  }
+  if (normalizeAvailableDays(availableDays).length === 0) {
+    return "Available days must be day names like Monday, Tuesday.";
+  }
+  if (!parseAvailableTime(availableTime)) {
+    return "Available time must look like 09:00 AM - 05:00 PM";
+  }
+  return null;
+}
+
+// The doctor record is already saved when this runs, so a schedule
+// problem is logged instead of failing the request and leaving the
+// admin unsure whether the doctor was created.
+async function syncScheduleBestEffort(doctor) {
+  try {
+    const result = await syncDoctorSchedule(doctor);
+    if (result.status === "skipped") {
+      console.warn(
+        "Doctor Schedule Sync Skipped:",
+        String(doctor._id),
+        result.reason
+      );
+    }
+  } catch (error) {
+    console.error("Doctor Schedule Sync Error:", error);
+  }
 }
 
 function addDoctorSearchFilters(filter, query) {
@@ -82,6 +123,17 @@ const addDoctor = async (req, res) => {
       state,
     } = req.body;
 
+    const availabilityError = availabilityInputError(
+      availableDays,
+      availableTime
+    );
+    if (availabilityError) {
+      return res.status(400).json({
+        success: false,
+        message: availabilityError,
+      });
+    }
+
     const doctor = await Doctor.create({
       name,
       hospital,
@@ -93,6 +145,8 @@ const addDoctor = async (req, res) => {
       city,
       state,
     });
+
+    await syncScheduleBestEffort(doctor);
 
     res.status(201).json({
       success: true,
@@ -376,6 +430,31 @@ const updateDoctor = async (req, res) => {
       req.user.role === "admin" ? adminEditableFields : doctorEditableFields;
     const updates = pickFields(req.body || {}, editableFields);
 
+    // Only an admin availability edit re-syncs the schedule, so editing
+    // other fields never overwrites a schedule the doctor tuned on the
+    // self-service schedule page.
+    const availabilityChanged =
+      req.user.role === "admin" &&
+      (Object.prototype.hasOwnProperty.call(updates, "availableDays") ||
+        Object.prototype.hasOwnProperty.call(updates, "availableTime"));
+
+    if (availabilityChanged) {
+      const availabilityError = availabilityInputError(
+        Object.prototype.hasOwnProperty.call(updates, "availableDays")
+          ? updates.availableDays
+          : existingDoctor.availableDays,
+        Object.prototype.hasOwnProperty.call(updates, "availableTime")
+          ? updates.availableTime
+          : existingDoctor.availableTime
+      );
+      if (availabilityError) {
+        return res.status(400).json({
+          success: false,
+          message: availabilityError,
+        });
+      }
+    }
+
     const doctor = await Doctor.findByIdAndUpdate(
       req.params.id,
       updates,
@@ -390,6 +469,10 @@ const updateDoctor = async (req, res) => {
         success: false,
         message: "Doctor not found",
       });
+    }
+
+    if (availabilityChanged) {
+      await syncScheduleBestEffort(doctor);
     }
 
     res.status(200).json({
