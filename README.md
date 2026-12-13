@@ -468,3 +468,5 @@ Portfolio: https://your-portfolio.example
 ## License
 
 This project is licensed under the [MIT License](LICENSE).
+
+> Note: The diabetes risk model is trained on the Pima dataset (women aged 21+ of Pima Indian heritage). It is a demo model and is not valid for general users or medical decisions.
