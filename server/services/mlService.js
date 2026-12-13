@@ -28,9 +28,12 @@ async function callMlService(path, { method = "GET", body } = {}) {
   const timeout = setTimeout(() => controller.abort(), 90000);
 
   try {
+    const headers = {};
+    if (body) headers["Content-Type"] = "application/json";
+    if (process.env.ML_API_KEY) headers["X-ML-API-Key"] = process.env.ML_API_KEY;
     const response = await fetchImpl(`${baseUrl}${path}`, {
       method,
-      headers: body ? { "Content-Type": "application/json" } : undefined,
+      headers: Object.keys(headers).length ? headers : undefined,
       body: body ? JSON.stringify(body) : undefined,
       signal: controller.signal,
     });

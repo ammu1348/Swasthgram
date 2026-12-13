@@ -196,7 +196,9 @@ Appointment status, payment state, the notification bell, and the dashboard upda
 
 ### ML models with honest metrics
 
-The symptom checker is a RandomForest trained on the public Disease Symptom Prediction dataset (4,920 rows, 131 symptoms after merging a duplicate column, 41 conditions). Duplicates are removed before splitting, and the README and UI both state the caveat plainly: the dataset is small and curated, so its near-perfect held-out score is **not** clinical accuracy. The diabetes-risk model is a Logistic Regression trained on the Pima Indians Diabetes dataset (UCI/NIDDK, 768 rows) with a held-out ROC-AUC of **0.813**; its population limits are documented in the service metrics. Emergency symptoms trigger a warning before any result is shown, every prediction carries a disclaimer, and training is reproducible with `ml-service/train.py`, which writes the metrics it measured to `ml-service/models/metrics.json`.
+The symptom checker is a RandomForest trained on the public Disease Symptom Prediction dataset (4,920 rows, 131 symptoms after merging a duplicate column, 41 conditions). Duplicates are removed before splitting, and the README and UI both state the caveat plainly: the dataset is small and curated, so its near-perfect held-out score is **not** clinical accuracy. The diabetes-risk model is a Logistic Regression trained on the Pima Indians Diabetes dataset (UCI/NIDDK, 768 rows) with a held-out ROC-AUC of **0.813**; its population limits are documented in the service metrics.
+
+> ⚠️ **Diabetes model is a demo only.** It was trained on the Pima Indians Diabetes dataset (women aged 21+ of Pima Indian heritage). It is not valid for general users or for medical decisions. Emergency symptoms trigger a warning before any result is shown, every prediction carries a disclaimer, and training is reproducible with `ml-service/train.py`, which writes the metrics it measured to `ml-service/models/metrics.json`.
 
 ### Tested backend behaviour
 
@@ -468,5 +470,3 @@ Portfolio: https://your-portfolio.example
 ## License
 
 This project is licensed under the [MIT License](LICENSE).
-
-> Note: The diabetes risk model is trained on the Pima dataset (women aged 21+ of Pima Indian heritage). It is a demo model and is not valid for general users or medical decisions.

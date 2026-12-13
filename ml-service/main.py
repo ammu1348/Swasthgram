@@ -13,12 +13,15 @@ are flagged before any result is shown.
 """
 
 import json
+import os
+import secrets
 from pathlib import Path
 from typing import List, Optional
 
 import joblib
 import numpy as np
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -120,6 +123,21 @@ app.add_middleware(
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type"],
 )
+
+# Shared secret with the Node proxy. When ML_API_KEY is set, every route
+# except /health requires the X-ML-API-Key header, so the public ML URL
+# cannot be called directly bypassing the authenticated Node proxy.
+ML_API_KEY = os.environ.get("ML_API_KEY", "")
+
+
+@app.middleware("http")
+async def require_api_key(request: Request, call_next):
+    if ML_API_KEY and request.url.path != "/health":
+        provided = request.headers.get("x-ml-api-key", "")
+        if not secrets.compare_digest(provided, ML_API_KEY):
+            return JSONResponse(status_code=401, content={"detail": "Invalid or missing ML API key."})
+    return await call_next(request)
+
 
 _symptom_model = None
 _diabetes_model = None
